@@ -18,6 +18,7 @@ import {
 } from "@repo/shared";
 import { api } from "@/lib/axios";
 import { useAuthStore } from "@/stores/auth.store";
+import { TwoFactorCard } from "@/features/auth/TwoFactorCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -185,7 +186,7 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="security">
+        <TabsContent value="security" className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle>تغيير كلمة المرور</CardTitle>
@@ -213,6 +214,8 @@ export default function SettingsPage() {
               </form>
             </CardContent>
           </Card>
+
+          <TwoFactorCard />
         </TabsContent>
 
         <TabsContent value="platform">

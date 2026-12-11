@@ -13,6 +13,7 @@ import {
 import { api } from "@/lib/axios";
 import { formatCurrency, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
+import { TwoFactorCard } from "@/features/auth/TwoFactorCard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -175,7 +176,7 @@ export default function StudentProfilePage() {
               </Card>
             </TabsContent>
 
-            <TabsContent value="security">
+            <TabsContent value="security" className="space-y-6">
               <Card>
                 <CardHeader>
                   <CardTitle>تغيير كلمة المرور</CardTitle>
@@ -214,6 +215,8 @@ export default function StudentProfilePage() {
                   </form>
                 </CardContent>
               </Card>
+
+              <TwoFactorCard />
             </TabsContent>
           </Tabs>
         </div>

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ORDER_STATUSES, PAYMENT_METHODS } from "../constants/index";
+import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from "../constants/index";
 
 export const orderItemSchema = z.object({
   itemType: z.enum(["product", "book", "course"]),
@@ -17,6 +17,11 @@ export const orderSchema = z.object({
   shippingAddress: z.string().trim().min(3, "عنوان الشحن مطلوب").max(300),
   items: z.array(orderItemSchema).min(1, "يجب إضافة عنصر واحد على الأقل"),
   paymentMethod: z.enum(PAYMENT_METHODS).default("card"),
+  paymentStatus: z.enum(PAYMENT_STATUSES).optional().default("pending"),
+  paymentReference: z.string().trim().optional().default(""),
+  couponCode: z.string().trim().optional().default(""),
+  subtotalAmount: z.coerce.number().min(0).optional(),
+  discountAmount: z.coerce.number().min(0).optional().default(0),
   status: z.enum(ORDER_STATUSES).default("pending"),
   notes: z.string().trim().max(500).optional().default(""),
 });
@@ -40,8 +45,13 @@ export interface OrderDTO {
   customerPhone: string;
   shippingAddress: string;
   items: OrderItemInput[];
+  subtotalAmount?: number;
+  discountAmount?: number;
+  couponCode?: string;
   totalAmount: number;
   paymentMethod: (typeof PAYMENT_METHODS)[number];
+  paymentStatus?: (typeof PAYMENT_STATUSES)[number];
+  paymentReference?: string;
   status: (typeof ORDER_STATUSES)[number];
   notes: string;
   createdAt: string;

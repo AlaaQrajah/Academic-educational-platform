@@ -1,39 +1,67 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, Loader2, X } from "lucide-react";
+import { api } from "@/lib/axios";
 import { cn } from "@/lib/utils";
+import { notify } from "@/components/ToastNotification";
 
 export function FileUploader({
   value,
   onChange,
-  label = "اسحب الصورة وأفلتها هنا، أو انقر للاختيار",
+  folder = "cloudsoft",
+  label = "اسحب الصورة وأفلتها هنا، أو انقر للاختيار (ضغط WebP تلقائي)",
   className,
 }: {
   value?: string;
   onChange: (urlOrDataUrl: string) => void;
+  folder?: string;
   label?: string;
   className?: string;
 }) {
+  const [uploading, setUploading] = useState(false);
+
   const onDrop = useCallback(
-    (acceptedFiles: File[]) => {
+    async (acceptedFiles: File[]) => {
       const file = acceptedFiles[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          onChange(reader.result);
+
+      setUploading(true);
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("folder", folder);
+
+        const res = await api.post<{ data: { url: string; provider: string } }>(
+          "/uploads/image",
+          formData,
+          { headers: { "Content-Type": "multipart/form-data" } }
+        );
+        if (res.data?.data?.url) {
+          onChange(res.data.data.url);
+          notify.success("تم رفع الصورة وضغطها بنجاح");
+          return;
         }
-      };
-      reader.readAsDataURL(file);
+      } catch {
+        // Fallback cleanly to client DataURL if offline or server upload fails
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            onChange(reader.result);
+          }
+        };
+        reader.readAsDataURL(file);
+      } finally {
+        setUploading(false);
+      }
     },
-    [onChange]
+    [folder, onChange]
   );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: { "image/*": [".png", ".jpg", ".jpeg", ".webp"] },
     maxFiles: 1,
-    maxSize: 2 * 1024 * 1024,
+    maxSize: 4 * 1024 * 1024,
   });
 
   return (
@@ -46,7 +74,12 @@ export function FileUploader({
         )}
       >
         <input {...getInputProps()} />
-        {value ? (
+        {uploading ? (
+          <div className="flex flex-col items-center gap-2 py-3 text-xs text-muted-foreground">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
+            <span>جاري معالجة الصورة وضغطها...</span>
+          </div>
+        ) : value ? (
           <div className="relative">
             <img
               src={value}

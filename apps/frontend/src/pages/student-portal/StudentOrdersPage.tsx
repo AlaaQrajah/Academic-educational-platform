@@ -1,10 +1,14 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CheckCircle2, Eye, FileText, PackageCheck, Truck } from "lucide-react";
+import { CheckCircle2, CreditCard, Eye, FileText, PackageCheck, Truck } from "lucide-react";
 import type { OrderDTO, OrderStatus } from "@repo/shared";
+import { api } from "@/lib/axios";
 import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/use-debounce";
+import { notify } from "@/components/ToastNotification";
 import { useResourceList } from "@/features/shared/use-crud-resource";
+import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { InvoiceModal } from "@/components/shared/InvoiceModal";
@@ -50,6 +54,20 @@ export default function StudentOrdersPage() {
     }
   );
 
+  const payMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const res = await api.post<{ data: { checkoutUrl: string } }>(
+        "/payments/checkout",
+        { orderId }
+      );
+      return res.data.data.checkoutUrl;
+    },
+    onSuccess: (url) => {
+      window.location.href = url;
+    },
+    onError: () => notify.error("تعذر بدء جلسة الدفع الإلكتروني"),
+  });
+
   const columns: ColumnDef<OrderDTO, unknown>[] = [
     {
       accessorKey: "orderNumber",
@@ -84,7 +102,14 @@ export default function StudentOrdersPage() {
     {
       accessorKey: "status",
       header: "حالة الشحنة",
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      cell: ({ row }) => (
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge status={row.original.status} />
+          <Badge variant={row.original.paymentStatus === "paid" ? "success" : "secondary"}>
+            {row.original.paymentStatus === "paid" ? "مدفوع" : "سداد معلق"}
+          </Badge>
+        </div>
+      ),
     },
     {
       accessorKey: "createdAt",
@@ -119,6 +144,19 @@ export default function StudentOrdersPage() {
             <FileText className="h-3.5 w-3.5 text-primary" />
             الفاتورة
           </Button>
+          {row.original.paymentMethod === "card" &&
+          row.original.paymentStatus !== "paid" &&
+          row.original.status !== "cancelled" ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={payMutation.isPending}
+              onClick={() => payMutation.mutate(row.original.id)}
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              ادفع الآن
+            </Button>
+          ) : null}
         </div>
       ),
     },

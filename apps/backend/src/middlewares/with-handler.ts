@@ -4,7 +4,7 @@ import { connectDB } from "@/config/db";
 import { AppError } from "@/utils/api-error";
 import { fail } from "@/utils/api-response";
 import type { JwtPayload } from "@/utils/crypto";
-import { logger } from "@/utils/logger";
+import { captureServerException } from "@/utils/monitoring";
 import { sanitizeObject } from "@/utils/sanitize";
 import { authenticateRequest } from "./with-auth";
 import { getCorsHeaders } from "./cors";
@@ -127,7 +127,10 @@ export function withHandler<
         return fail("معرّف العنصر غير صالح", 400, "INVALID_ID", undefined, corsHeaders);
       }
 
-      logger.error({ err: error }, "Unhandled API error");
+      await captureServerException(error, {
+        path: req.nextUrl.pathname,
+        method: req.method,
+      });
       return fail(
         "حدث خطأ داخلي في الخادم، يرجى المحاولة لاحقاً",
         500,

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Clock, Edit, Plus, Trash2, Users } from "lucide-react";
+import { BookOpen, Clock, Edit, Plus, Trash2, Users } from "lucide-react";
 import {
   courseSchema,
   type CategoryDTO,
@@ -17,6 +17,7 @@ import {
   useResourceMutations,
 } from "@/features/shared/use-crud-resource";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { CourseCurriculumDialog } from "@/features/courses/CourseCurriculumDialog";
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -47,6 +48,7 @@ export default function CoursesPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CourseDTO | null>(null);
+  const [curriculumCourse, setCurriculumCourse] = useState<CourseDTO | null>(null);
   const [deleting, setDeleting] = useState<CourseDTO | null>(null);
 
   const { data, isLoading } = useResourceList<CourseDTO>("courses", "/courses", {
@@ -177,6 +179,15 @@ export default function CoursesPage() {
       header: "العمليات",
       cell: ({ row }) => (
         <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            title="الدروس والاختبارات"
+            onClick={() => setCurriculumCourse(row.original)}
+          >
+            <BookOpen className="h-3.5 w-3.5 text-primary" />
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -349,6 +360,13 @@ export default function CoursesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <CourseCurriculumDialog
+        course={curriculumCourse}
+        open={Boolean(curriculumCourse)}
+        onOpenChange={(o) => !o && setCurriculumCourse(null)}
+        endpointPrefix="/courses"
+      />
 
       <ConfirmDialog
         open={Boolean(deleting)}

@@ -24,6 +24,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { InvoiceModal } from "@/components/shared/InvoiceModal";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -154,9 +155,16 @@ export default function OrdersPage() {
     },
     {
       accessorKey: "totalAmount",
-      header: "الإجمالي",
+      header: "الإجمالي والدفع",
       cell: ({ row }) => (
-        <span className="font-bold">{formatCurrency(row.original.totalAmount)}</span>
+        <div className="space-y-1">
+          <span className="font-bold">{formatCurrency(row.original.totalAmount)}</span>
+          <div>
+            <Badge variant={row.original.paymentStatus === "paid" ? "success" : "secondary"}>
+              {row.original.paymentStatus === "paid" ? "مدفوع" : "معلق"}
+            </Badge>
+          </div>
+        </div>
       ),
     },
     {

@@ -2,9 +2,11 @@ import mongoose, { Schema, type Document, type PaginateModel } from "mongoose";
 import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
+  PAYMENT_STATUSES,
   type OrderItemInput,
   type OrderStatus,
   type PaymentMethod,
+  type PaymentStatus,
 } from "@repo/shared";
 import { applyBasePlugins } from "./plugins";
 
@@ -15,8 +17,13 @@ export interface IOrder extends Document {
   customerPhone: string;
   shippingAddress: string;
   items: OrderItemInput[];
+  subtotalAmount: number;
+  discountAmount: number;
+  couponCode: string;
   totalAmount: number;
   paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  paymentReference: string;
   status: OrderStatus;
   notes: string;
   createdAt: Date;
@@ -42,8 +49,13 @@ const orderSchema = new Schema<IOrder>(
     customerPhone: { type: String, required: true, trim: true },
     shippingAddress: { type: String, required: true, trim: true },
     items: { type: [orderItemSubSchema], required: true },
+    subtotalAmount: { type: Number, default: 0, min: 0 },
+    discountAmount: { type: Number, default: 0, min: 0 },
+    couponCode: { type: String, default: "", uppercase: true, trim: true },
     totalAmount: { type: Number, required: true, min: 0 },
     paymentMethod: { type: String, enum: PAYMENT_METHODS, default: "card" },
+    paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: "pending" },
+    paymentReference: { type: String, default: "", trim: true },
     status: { type: String, enum: ORDER_STATUSES, default: "pending", index: true },
     notes: { type: String, default: "" },
   },

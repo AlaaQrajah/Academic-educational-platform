@@ -8,9 +8,10 @@ import {
   Plus,
   Search,
   ShoppingCart,
+  TicketPercent,
   Trash2,
 } from "lucide-react";
-import type { ProductDTO } from "@repo/shared";
+import type { CouponValidationResultDTO, ProductDTO } from "@repo/shared";
 import { api } from "@/lib/axios";
 import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -52,6 +53,9 @@ export default function StudentStorePage() {
     "card" | "cash_on_delivery" | "bank_transfer"
   >("card");
   const [notes, setNotes] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] =
+    useState<CouponValidationResultDTO | null>(null);
 
   const { items, addItem, updateQuantity, removeItem, clearCart } =
     useCartStore();
@@ -66,11 +70,45 @@ export default function StudentStorePage() {
     }
   );
 
+  const cartTotal = items.reduce(
+    (sum, item) => sum + item.quantity * item.unitPrice,
+    0
+  );
+  const cartCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+  const finalTotal = Math.max(0, cartTotal - discountAmount);
+  const products = (data?.data ?? []).filter((p) => p.isAvailable);
+
+  const applyCouponMutation = useMutation({
+    mutationFn: async () => {
+      const res = await api.post<{ data: CouponValidationResultDTO }>(
+        "/student-portal/coupons/validate",
+        {
+          code: couponCode.trim(),
+          subtotal: cartTotal,
+        }
+      );
+      return res.data.data;
+    },
+    onSuccess: (res) => {
+      setAppliedCoupon(res);
+      notify.success(res.message);
+    },
+    onError: (err: unknown) => {
+      setAppliedCoupon(null);
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "كوبون الخصم غير صالح";
+      notify.error(msg);
+    },
+  });
+
   const checkoutMutation = useMutation({
     mutationFn: async () => {
-      const res = await api.post("/student-portal/orders", {
+      const res = await api.post<{ data: { id: string } }>("/student-portal/orders", {
         shippingAddress,
         paymentMethod,
+        couponCode: appliedCoupon?.code ?? "",
         notes,
         items: items.map((i) => ({
           itemType: i.itemType,
@@ -78,18 +116,36 @@ export default function StudentStorePage() {
           quantity: i.quantity,
         })),
       });
-      return res.data;
+      const orderId = res.data.data.id;
+      if (paymentMethod === "card") {
+        const payRes = await api.post<{ data: { checkoutUrl: string } }>(
+          "/payments/checkout",
+          { orderId }
+        );
+        return { orderId, checkoutUrl: payRes.data.data.checkoutUrl };
+      }
+      return { orderId, checkoutUrl: null };
     },
-    onSuccess: async () => {
+    onSuccess: async (res) => {
       clearCart();
       setCartOpen(false);
       setShippingAddress("");
       setNotes("");
+      setCouponCode("");
+      setAppliedCoupon(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["student-portal"] }),
         queryClient.invalidateQueries({ queryKey: ["products"] }),
         queryClient.invalidateQueries({ queryKey: ["books"] }),
       ]);
+      if (res.checkoutUrl) {
+        if (res.checkoutUrl.startsWith("http")) {
+          window.location.href = res.checkoutUrl;
+        } else {
+          navigate(res.checkoutUrl);
+        }
+        return;
+      }
       notify.success("تم إرسال طلبك بنجاح! يمكنك متابعته في صفحة طلباتي.");
       navigate("/student/orders");
     },
@@ -100,13 +156,6 @@ export default function StudentStorePage() {
       notify.error(msg);
     },
   });
-
-  const cartTotal = items.reduce(
-    (sum, item) => sum + item.quantity * item.unitPrice,
-    0
-  );
-  const cartCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const products = (data?.data ?? []).filter((p) => p.isAvailable);
 
   return (
     <div className="space-y-6">
@@ -307,6 +356,36 @@ export default function StudentStorePage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
+                  <Label htmlFor="couponInput">كوبون الخصم (مثال: WELCOME20)</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="couponInput"
+                      dir="ltr"
+                      value={couponCode}
+                      onChange={(e) => {
+                        setCouponCode(e.target.value.toUpperCase());
+                        setAppliedCoupon(null);
+                      }}
+                      placeholder="WELCOME20"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!couponCode.trim() || applyCouponMutation.isPending}
+                      onClick={() => applyCouponMutation.mutate()}
+                    >
+                      <TicketPercent className="h-4 w-4 text-primary" />
+                      تطبيق
+                    </Button>
+                  </div>
+                  {appliedCoupon ? (
+                    <p className="text-xs font-semibold text-emerald-600">
+                      {appliedCoupon.message}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
                   <Label htmlFor="shipNotes">ملاحظات إضافية</Label>
                   <Textarea
                     id="shipNotes"
@@ -317,9 +396,23 @@ export default function StudentStorePage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl bg-muted/50 px-4 py-3 text-base font-extrabold">
-                <span>الإجمالي النهائي</span>
-                <span className="text-primary">{formatCurrency(cartTotal)}</span>
+              <div className="space-y-1.5 rounded-xl bg-muted/50 px-4 py-3 text-sm">
+                {discountAmount > 0 ? (
+                  <>
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>المجموع الفرعي</span>
+                      <span>{formatCurrency(cartTotal)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs font-semibold text-emerald-600">
+                      <span>الخصم ({appliedCoupon?.code})</span>
+                      <span>-{formatCurrency(discountAmount)}</span>
+                    </div>
+                  </>
+                ) : null}
+                <div className="flex items-center justify-between text-base font-extrabold">
+                  <span>الإجمالي النهائي</span>
+                  <span className="text-primary">{formatCurrency(finalTotal)}</span>
+                </div>
               </div>
 
               <DialogFooter>

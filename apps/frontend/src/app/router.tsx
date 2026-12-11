@@ -4,14 +4,15 @@ import { AuthLayout } from "@/layouts/AuthLayout";
 import { DashboardLayout } from "@/layouts/DashboardLayout";
 import {
   ProtectedRoute,
-  RoleHomeRedirect,
 } from "@/features/auth/ProtectedRoute";
 import { Skeleton } from "@/components/ui/textarea";
 
+const LandingPage = lazy(() => import("@/pages/LandingPage"));
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
 const ForgotPasswordPage = lazy(() => import("@/pages/auth/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("@/pages/auth/ResetPasswordPage"));
 const VerifyCertificatePage = lazy(() => import("@/pages/VerifyCertificatePage"));
+const PaymentSandboxPage = lazy(() => import("@/pages/payment/PaymentSandboxPage"));
 
 const DashboardPage = lazy(() => import("@/pages/dashboard/DashboardPage"));
 const StudentsPage = lazy(() => import("@/pages/students/StudentsPage"));
@@ -21,6 +22,7 @@ const BooksPage = lazy(() => import("@/pages/books/BooksPage"));
 const ProductsPage = lazy(() => import("@/pages/products/ProductsPage"));
 const CategoriesPage = lazy(() => import("@/pages/categories/CategoriesPage"));
 const OrdersPage = lazy(() => import("@/pages/orders/OrdersPage"));
+const CouponsPage = lazy(() => import("@/pages/coupons/CouponsPage"));
 const NotificationsPage = lazy(
   () => import("@/pages/notifications/NotificationsPage")
 );
@@ -90,12 +92,13 @@ export function AppRouter() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
 
-        {/* Public Certificate Verification */}
+        {/* Public Marketing Landing Page & Certificate Verification */}
+        <Route path="/" element={<LandingPage />} />
         <Route path="/verify" element={<VerifyCertificatePage />} />
         <Route path="/verify/:code" element={<VerifyCertificatePage />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<RoleHomeRedirect />} />
+          <Route path="/payment/sandbox" element={<PaymentSandboxPage />} />
         </Route>
 
         {/* Staff & Admin Routes */}
@@ -111,6 +114,7 @@ export function AppRouter() {
             <Route path="/products" element={<ProductsPage />} />
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/coupons" element={<CouponsPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/users" element={<UsersPage />} />
             <Route path="/audit-logs" element={<AuditLogsPage />} />

@@ -24,8 +24,29 @@ import {
   teacherRepository,
 } from "@/repositories";
 import { AppError } from "@/utils/api-error";
+import { invalidateCachePrefix } from "@/utils/cache";
 import type { JwtPayload } from "@/utils/crypto";
 import { recordAuditLog } from "./audit.service";
+
+function normalizeQuizPayload(quiz: unknown) {
+  if (!quiz || typeof quiz !== "object") return undefined;
+  const q = quiz as Record<string, unknown>;
+  const questions = Array.isArray(q.questions)
+    ? (q.questions as Array<Record<string, unknown>>).map((item) => ({
+        id: String(item.id || `q-${nanoid(6)}`),
+        question: String(item.question || ""),
+        options: Array.isArray(item.options) ? item.options.map(String) : [],
+        correctIndex: Number(item.correctIndex || 0),
+        explanation: String(item.explanation || ""),
+      }))
+    : [];
+  return {
+    title: String(q.title || "اختبار إتمام الدورة"),
+    passingScore: Number(q.passingScore || 70),
+    isRequiredForCertificate: Boolean(q.isRequiredForCertificate),
+    questions,
+  };
+}
 
 export const studentService = {
   async list(query: PaginationQuery & { status?: string }) {
@@ -192,7 +213,11 @@ export const courseService = {
         order: Number(l.order || idx + 1),
       }));
     }
+    if (data.quiz) {
+      data.quiz = normalizeQuizPayload(data.quiz);
+    }
     const created = await courseRepository.create(data);
+    await invalidateCachePrefix("dashboard:");
     if (data.teacherId) {
       await TeacherModel.findByIdAndUpdate(data.teacherId, { $inc: { coursesCount: 1 } });
     }
@@ -216,7 +241,11 @@ export const courseService = {
         order: Number(l.order || idx + 1),
       }));
     }
+    if (data.quiz) {
+      data.quiz = normalizeQuizPayload(data.quiz);
+    }
     const updated = await courseRepository.updateById(id, data);
+    await invalidateCachePrefix("dashboard:");
     if (!updated) throw AppError.notFound("الدورة غير موجودة");
     await recordAuditLog({
       action: "تحديث دورة تدريبية",

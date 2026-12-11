@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import type {
   PaginationQuery,
+  QuizAttemptResultDTO,
   StudentCheckoutInput,
   StudentPortalOverviewDTO,
 } from "@repo/shared";
@@ -17,8 +18,15 @@ import {
 } from "@/models";
 import { buildSearchFilter, orderRepository } from "@/repositories";
 import { AppError } from "@/utils/api-error";
+import { invalidateCachePrefix } from "@/utils/cache";
 import type { JwtPayload } from "@/utils/crypto";
 import { recordAuditLog } from "./audit.service";
+import { couponService } from "./coupon.service";
+import {
+  sendCertificateEmail,
+  sendEnrollmentEmail,
+  sendOrderConfirmationEmail,
+} from "./email.service";
 
 async function ensureStudentRecord(user: JwtPayload) {
   let student = await StudentModel.findOne({ email: user.email.toLowerCase() });
@@ -209,10 +217,21 @@ export const studentPortalService = {
         },
       ],
       totalAmount: course.price,
+      subtotalAmount: course.price,
+      discountAmount: 0,
       paymentMethod: "card",
+      paymentStatus: "paid",
       status: "delivered",
       notes: "تسجيل إلكتروني مباشر في الدورة التدريبية",
     });
+
+    await invalidateCachePrefix("dashboard:");
+    sendEnrollmentEmail({
+      to: student.email,
+      studentName: student.name,
+      courseTitle: course.title,
+      courseId: String(course._id),
+    }).catch(() => undefined);
 
     await NotificationModel.create({
       title: "تم تأكيد تسجيلك في الدورة",
@@ -277,7 +296,12 @@ export const studentPortalService = {
     enrollment.progressPercent = progressPercent;
 
     let issuedCertificate = null;
-    if (progressPercent === 100) {
+    const requiresQuiz = Boolean(
+      course.quiz?.isRequiredForCertificate && (course.quiz?.questions?.length ?? 0) > 0
+    );
+    const canIssueCertificate = progressPercent === 100 && (!requiresQuiz || enrollment.quizPassed);
+
+    if (canIssueCertificate) {
       enrollment.status = "completed";
       enrollment.completedAt = enrollment.completedAt ?? new Date();
 
@@ -307,6 +331,13 @@ export const studentPortalService = {
           isRead: false,
           link: "/student/certificates",
         });
+
+        sendCertificateEmail({
+          to: email,
+          studentName: student.name,
+          courseTitle: course.title,
+          certificateCode: issuedCertificate.certificateCode,
+        }).catch(() => undefined);
       } else {
         issuedCertificate = existingCert;
       }
@@ -320,6 +351,107 @@ export const studentPortalService = {
     return {
       enrollment: enrollment.toJSON(),
       certificate: issuedCertificate ? issuedCertificate.toJSON() : null,
+      quizRequiredToComplete: requiresQuiz && progressPercent === 100 && !enrollment.quizPassed,
+    };
+  },
+
+  async submitCourseQuiz(
+    user: JwtPayload,
+    courseId: string,
+    answers: number[]
+  ): Promise<QuizAttemptResultDTO> {
+    const email = user.email.toLowerCase();
+    const [enrollment, course] = await Promise.all([
+      EnrollmentModel.findOne({ studentEmail: email, courseId }),
+      CourseModel.findById(courseId).populate("teacherId", "name"),
+    ]);
+
+    if (!enrollment || !course) {
+      throw AppError.notFound("الاشتراك أو الدورة غير موجودة");
+    }
+
+    const questions = course.quiz?.questions ?? [];
+    if (questions.length === 0) {
+      throw AppError.badRequest("لا يحتوي هذا المساق على اختبار حالياً");
+    }
+
+    let correctCount = 0;
+    const details = questions.map((q, idx) => {
+      const selectedIndex = Number(answers[idx] ?? -1);
+      const isCorrect = selectedIndex === q.correctIndex;
+      if (isCorrect) correctCount++;
+      return {
+        questionId: q.id,
+        selectedIndex,
+        correctIndex: q.correctIndex,
+        isCorrect,
+        explanation: q.explanation ?? "",
+      };
+    });
+
+    const score = Math.round((correctCount / questions.length) * 100);
+    const passingScore = course.quiz?.passingScore ?? 70;
+    const passed = score >= passingScore;
+
+    enrollment.quizScore = score;
+    enrollment.quizPassed = Boolean(enrollment.quizPassed || passed);
+    enrollment.quizAttemptsCount = (enrollment.quizAttemptsCount ?? 0) + 1;
+
+    let issuedCertificate = null;
+    if (enrollment.progressPercent === 100 && enrollment.quizPassed) {
+      enrollment.status = "completed";
+      enrollment.completedAt = enrollment.completedAt ?? new Date();
+
+      const existingCert = await CertificateModel.findOne({
+        studentEmail: email,
+        courseId: course._id,
+      });
+
+      if (!existingCert) {
+        const student = await ensureStudentRecord(user);
+        const teacherObj = course.teacherId as unknown as { name?: string };
+        issuedCertificate = await CertificateModel.create({
+          certificateCode: `CERT-${new Date().getFullYear()}-${nanoid(6).toUpperCase()}`,
+          studentName: student.name,
+          studentEmail: email,
+          courseId: course._id,
+          courseTitle: course.title,
+          instructorName: teacherObj?.name || "هيئة التدريس",
+          issuedAt: new Date(),
+        });
+
+        await NotificationModel.create({
+          title: "تهانينا! اجتزت الاختبار وصدرت شهادتك",
+          message: `حصلت على ${score}% في اختبار "${course.title}" وصدرت شهادتك (${issuedCertificate.certificateCode})`,
+          type: "success",
+          channel: "system",
+          isRead: false,
+          link: "/student/certificates",
+        });
+
+        sendCertificateEmail({
+          to: email,
+          studentName: student.name,
+          courseTitle: course.title,
+          certificateCode: issuedCertificate.certificateCode,
+        }).catch(() => undefined);
+      } else {
+        issuedCertificate = existingCert;
+      }
+    }
+
+    await enrollment.save();
+
+    return {
+      score,
+      correctCount,
+      totalQuestions: questions.length,
+      passingScore,
+      passed,
+      certificate: issuedCertificate
+        ? (issuedCertificate.toJSON() as unknown as QuizAttemptResultDTO["certificate"])
+        : null,
+      details,
     };
   },
 
@@ -390,9 +522,23 @@ export const studentPortalService = {
       }
     }
 
-    const totalAmount = Number(
+    const subtotalAmount = Number(
       resolvedItems.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0).toFixed(2)
     );
+
+    let discountAmount = 0;
+    let appliedCoupon = "";
+    if (input.couponCode && input.couponCode.trim()) {
+      const couponResult = await couponService.validateCoupon(
+        input.couponCode,
+        subtotalAmount
+      );
+      discountAmount = couponResult.discountAmount;
+      appliedCoupon = couponResult.code;
+      await couponService.incrementUsage(appliedCoupon);
+    }
+
+    const totalAmount = Number(Math.max(0, subtotalAmount - discountAmount).toFixed(2));
 
     const order = await OrderModel.create({
       orderNumber: `ORD-${nanoid(6).toUpperCase()}`,
@@ -401,11 +547,23 @@ export const studentPortalService = {
       customerPhone: student.phone,
       shippingAddress: input.shippingAddress,
       items: resolvedItems,
+      subtotalAmount,
+      discountAmount,
+      couponCode: appliedCoupon,
       totalAmount,
       paymentMethod: input.paymentMethod,
+      paymentStatus: input.paymentMethod === "cash_on_delivery" ? "pending" : "pending",
       status: "pending",
       notes: input.notes ?? "",
     });
+
+    await invalidateCachePrefix("dashboard:");
+    sendOrderConfirmationEmail({
+      to: student.email,
+      customerName: student.name,
+      orderNumber: order.orderNumber,
+      totalAmount,
+    }).catch(() => undefined);
 
     await NotificationModel.create({
       title: `طلب جديد ${order.orderNumber}`,

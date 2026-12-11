@@ -12,8 +12,19 @@ export const POST = withHandler({ bodySchema: loginSchema }, async ({ req, body 
     ip: req.headers.get("x-forwarded-for") ?? "",
   });
 
+  if (result.requiresTwoFactor) {
+    return ok(
+      {
+        requiresTwoFactor: true,
+        tempToken: result.tempToken,
+      },
+      "يرجى إدخال رمز التحقق الثنائي (2FA)"
+    );
+  }
+
   const response = ok(
     {
+      requiresTwoFactor: false,
       user: result.user,
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,

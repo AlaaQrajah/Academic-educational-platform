@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { nanoid } from "nanoid";
+import { generateSecret, generateURI, verify } from "otplib";
+import QRCode from "qrcode";
 import type {
   ChangePasswordInput,
   LoginInput,
@@ -10,13 +12,15 @@ import type {
 import { env } from "@/config/env";
 import { PasswordResetTokenModel, SessionModel, StudentModel, UserModel } from "@/models";
 import { AppError } from "@/utils/api-error";
-import { sendEmail } from "./email.service";
+import { sendResetPasswordEmail } from "./email.service";
 import {
   hashPassword,
   signAccessToken,
   signRefreshToken,
+  signTwoFactorTempToken,
   verifyPassword,
   verifyRefreshToken,
+  verifyTwoFactorTempToken,
 } from "@/utils/crypto";
 
 function hashToken(token: string): string {
@@ -67,6 +71,14 @@ export const authService = {
       throw AppError.forbidden("هذا الحساب موقوف حالياً، يرجى التواصل مع الإدارة");
     }
 
+    if (user.twoFactorEnabled) {
+      const tempToken = await signTwoFactorTempToken(user.id);
+      return {
+        requiresTwoFactor: true as const,
+        tempToken,
+      };
+    }
+
     const tokens = await issueTokens(
       {
         id: user.id,
@@ -80,7 +92,108 @@ export const authService = {
     const userJson = user.toJSON();
     delete (userJson as Record<string, unknown>).passwordHash;
 
+    return { requiresTwoFactor: false as const, user: userJson, ...tokens };
+  },
+
+  async verifyTwoFactorLogin(
+    tempToken: string,
+    code: string,
+    meta?: { userAgent?: string; ip?: string }
+  ) {
+    let decoded;
+    try {
+      decoded = await verifyTwoFactorTempToken(tempToken);
+    } catch {
+      throw AppError.unauthorized("انتهت صلاحية جلسة التحقق الثنائي، أعد تسجيل الدخول");
+    }
+
+    const user = await UserModel.findById(decoded.sub).select("+twoFactorSecret");
+    if (!user || !user.isActive || !user.twoFactorEnabled || !user.twoFactorSecret) {
+      throw AppError.unauthorized("المصادقة الثنائية غير مفعلة لهذا الحساب");
+    }
+
+    const verification = await verify({
+      secret: user.twoFactorSecret,
+      token: code.trim(),
+      epochTolerance: 30,
+    });
+    if (!verification.valid) {
+      throw AppError.unauthorized("رمز التحقق الثنائي غير صحيح أو منتهي");
+    }
+
+    const tokens = await issueTokens(
+      {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+      },
+      meta
+    );
+
+    const userJson = user.toJSON();
+    delete (userJson as Record<string, unknown>).twoFactorSecret;
+
     return { user: userJson, ...tokens };
+  },
+
+  async setupTwoFactor(userId: string) {
+    const user = await UserModel.findById(userId);
+    if (!user) {
+      throw AppError.notFound("المستخدم غير موجود");
+    }
+
+    const secret = generateSecret();
+    user.twoFactorSecret = secret;
+    user.twoFactorEnabled = false;
+    await user.save();
+
+    const otpauthUri = generateURI({
+      issuer: "CloudSoft Pro",
+      label: user.email,
+      secret,
+    });
+    const qrCodeDataUrl = await QRCode.toDataURL(otpauthUri);
+
+    return { secret, otpauthUri, qrCodeDataUrl };
+  },
+
+  async verifyTwoFactorSetup(userId: string, code: string) {
+    const user = await UserModel.findById(userId).select("+twoFactorSecret");
+    if (!user || !user.twoFactorSecret) {
+      throw AppError.badRequest("يرجى بدء إعداد المصادقة الثنائية أولاً");
+    }
+
+    const verification = await verify({
+      secret: user.twoFactorSecret,
+      token: code.trim(),
+      epochTolerance: 30,
+    });
+    if (!verification.valid) {
+      throw AppError.badRequest("رمز التحقق المدخل غير صحيح");
+    }
+
+    user.twoFactorEnabled = true;
+    await user.save();
+
+    return { twoFactorEnabled: true };
+  },
+
+  async disableTwoFactor(userId: string, password: string) {
+    const user = await UserModel.findById(userId).select("+passwordHash +twoFactorSecret");
+    if (!user) {
+      throw AppError.notFound("المستخدم غير موجود");
+    }
+    const matches = await verifyPassword(password, user.passwordHash);
+    if (!matches) {
+      throw AppError.badRequest("كلمة المرور غير صحيحة");
+    }
+
+    user.twoFactorEnabled = false;
+    user.twoFactorSecret = "";
+    await user.save();
+
+    return { twoFactorEnabled: false };
   },
 
   async register(input: RegisterInput, meta?: { userAgent?: string; ip?: string }) {
@@ -234,14 +347,10 @@ export const authService = {
     const baseUrl = originUrl || env.FRONTEND_URL || "http://localhost:5173";
     const resetLink = `${baseUrl.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
 
-    const emailResult = await sendEmail({
+    const emailResult = await sendResetPasswordEmail({
       to: normalizedEmail,
-      subject: "إعادة تعيين كلمة المرور — منصة CloudSoft Pro",
-      html: `<div dir="rtl" style="font-family:sans-serif;padding:16px">
-        <h2>مرحباً ${user.name}</h2>
-        <p>لقد طلبت إعادة تعيين كلمة المرور لحسابك. اضغط على الرابط التالي (صالح لمدة 30 دقيقة):</p>
-        <p><a href="${resetLink}">${resetLink}</a></p>
-      </div>`,
+      userName: user.name,
+      resetLink,
     });
 
     return {

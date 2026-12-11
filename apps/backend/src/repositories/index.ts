@@ -2,6 +2,7 @@ import {
   AuditLogModel,
   BookModel,
   CategoryModel,
+  CouponModel,
   CourseModel,
   NotificationModel,
   OrderModel,
@@ -12,6 +13,7 @@ import {
   type IAuditLog,
   type IBook,
   type ICategory,
+  type ICoupon,
   type ICourse,
   type INotification,
   type IOrder,
@@ -31,6 +33,7 @@ export const bookRepository = new BaseRepository<IBook>(BookModel);
 export const productRepository = new BaseRepository<IProduct>(ProductModel);
 export const categoryRepository = new BaseRepository<ICategory>(CategoryModel);
 export const orderRepository = new BaseRepository<IOrder>(OrderModel);
+export const couponRepository = new BaseRepository<ICoupon>(CouponModel);
 export const notificationRepository = new BaseRepository<INotification>(NotificationModel);
 export const auditLogRepository = new BaseRepository<IAuditLog>(AuditLogModel);
 export const userRepository = new BaseRepository<IUser>(UserModel);

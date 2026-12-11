@@ -23,6 +23,7 @@ import {
   Settings,
   ShieldCheck,
   Sun,
+  TicketPercent,
   Truck,
   UserCheck,
   Users,
@@ -61,6 +62,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Award,
   ShieldCheck,
   History,
+  TicketPercent,
 };
 
 export function DashboardLayout() {

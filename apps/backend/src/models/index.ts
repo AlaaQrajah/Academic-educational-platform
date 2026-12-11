@@ -13,3 +13,5 @@ export * from "./settings.model";
 export * from "./enrollment.model";
 export * from "./certificate.model";
 export * from "./password-reset.model";
+export * from "./coupon.model";
+export * from "./lesson-question.model";

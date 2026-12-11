@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { ErrorBoundary } from "react-error-boundary";
 import { NuqsAdapter } from "nuqs/adapters/react-router/v7";
 import ToastNotification from "@/components/ToastNotification";
+import { captureFrontendException } from "@/lib/monitoring";
 import { queryClient } from "@/lib/query-client";
 import { Button } from "@/components/ui/button";
 
@@ -26,7 +27,10 @@ function ErrorFallback({
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
-    <ErrorBoundary FallbackComponent={ErrorFallback}>
+    <ErrorBoundary
+      FallbackComponent={ErrorFallback}
+      onError={(err, info) => captureFrontendException(err, info)}
+    >
       <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
         <QueryClientProvider client={queryClient}>
           <NuqsAdapter>

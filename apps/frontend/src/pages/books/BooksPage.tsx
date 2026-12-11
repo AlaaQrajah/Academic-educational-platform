@@ -250,6 +250,19 @@ export default function BooksPage() {
           headers: ["العنوان", "المؤلف", "ISBN", "السعر", "المخزون"],
           getRowValues: (b) => [b.title, b.author, b.isbn, b.price, b.stock],
         }}
+        importConfig={{
+          resource: "books",
+          queryKey: "books",
+          sampleHeaders: ["العنوان", "المؤلف", "ISBN", "السعر", "المخزون"],
+          sampleRow: ["مقدمة في TypeScript", "أ. محمد العلي", "978-603-99001", "45", "20"],
+          columnMap: {
+            "العنوان": "title",
+            "المؤلف": "author",
+            "السعر": "price",
+            "المخزون": "stock",
+            ISBN: "isbn",
+          },
+        }}
       />
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>

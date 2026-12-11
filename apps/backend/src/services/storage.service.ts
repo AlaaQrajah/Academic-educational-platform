@@ -13,6 +13,57 @@ export async function optimizeImageBuffer(buffer: Buffer): Promise<Buffer> {
     .toBuffer();
 }
 
+export async function uploadAndOptimizeImage(params: {
+  buffer: Buffer;
+  folder?: string;
+}) {
+  const folder = params.folder ?? "cloudsoft";
+  const optimized = await optimizeImageBuffer(params.buffer);
+
+  if (
+    env.CLOUDINARY_CLOUD_NAME &&
+    env.CLOUDINARY_API_KEY &&
+    env.CLOUDINARY_API_SECRET
+  ) {
+    cloudinary.config({
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      api_secret: env.CLOUDINARY_API_SECRET,
+    });
+
+    const uploaded = await new Promise<{ secure_url: string; bytes: number }>(
+      (resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder, resource_type: "image", format: "webp" },
+          (error, result) => {
+            if (error || !result) {
+              reject(error ?? new Error("Cloudinary upload failed"));
+              return;
+            }
+            resolve({ secure_url: result.secure_url, bytes: result.bytes });
+          }
+        );
+        stream.end(optimized);
+      }
+    );
+
+    return {
+      provider: "cloudinary" as const,
+      url: uploaded.secure_url,
+      mimeType: "image/webp",
+      size: uploaded.bytes,
+    };
+  }
+
+  const dataUrl = `data:image/webp;base64,${optimized.toString("base64")}`;
+  return {
+    provider: "optimized-inline" as const,
+    url: dataUrl,
+    mimeType: "image/webp",
+    size: optimized.length,
+  };
+}
+
 export async function createPresignedUpload(params: {
   filename: string;
   contentType: string;

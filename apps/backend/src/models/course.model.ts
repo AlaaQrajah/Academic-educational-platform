@@ -1,5 +1,11 @@
 import mongoose, { Schema, type Document, type PaginateModel } from "mongoose";
-import { COURSE_STATUSES, type CourseLessonDTO, type CourseStatus } from "@repo/shared";
+import {
+  COURSE_STATUSES,
+  type CourseLessonDTO,
+  type CourseQuizDTO,
+  type CourseStatus,
+  type QuizQuestionDTO,
+} from "@repo/shared";
 import { applyBasePlugins } from "./plugins";
 
 export interface ICourse extends Document {
@@ -13,6 +19,7 @@ export interface ICourse extends Document {
   enrolledCount: number;
   status: CourseStatus;
   lessons: CourseLessonDTO[];
+  quiz: CourseQuizDTO;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +36,27 @@ const lessonSubSchema = new Schema<CourseLessonDTO>(
   { _id: false }
 );
 
+const quizQuestionSubSchema = new Schema<QuizQuestionDTO>(
+  {
+    id: { type: String, required: true },
+    question: { type: String, required: true, trim: true },
+    options: { type: [String], required: true },
+    correctIndex: { type: Number, required: true, min: 0 },
+    explanation: { type: String, default: "" },
+  },
+  { _id: false }
+);
+
+const courseQuizSubSchema = new Schema<CourseQuizDTO>(
+  {
+    title: { type: String, default: "اختبار إتمام الدورة" },
+    passingScore: { type: Number, default: 70, min: 10, max: 100 },
+    isRequiredForCertificate: { type: Boolean, default: false },
+    questions: { type: [quizQuestionSubSchema], default: [] },
+  },
+  { _id: false }
+);
+
 const courseSchema = new Schema<ICourse>(
   {
     title: { type: String, required: true, trim: true },
@@ -41,6 +69,15 @@ const courseSchema = new Schema<ICourse>(
     enrolledCount: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: COURSE_STATUSES, default: "published", index: true },
     lessons: { type: [lessonSubSchema], default: [] },
+    quiz: {
+      type: courseQuizSubSchema,
+      default: () => ({
+        title: "اختبار إتمام الدورة",
+        passingScore: 70,
+        isRequiredForCertificate: false,
+        questions: [],
+      }),
+    },
   },
   { timestamps: true }
 );

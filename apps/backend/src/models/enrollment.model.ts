@@ -7,6 +7,9 @@ export interface IEnrollment extends Document {
   courseId: mongoose.Types.ObjectId;
   completedLessonIds: string[];
   progressPercent: number;
+  quizScore?: number | null;
+  quizPassed: boolean;
+  quizAttemptsCount: number;
   status: "active" | "completed";
   enrolledAt: Date;
   completedAt?: Date | null;
@@ -21,6 +24,9 @@ const enrollmentSchema = new Schema<IEnrollment>(
     courseId: { type: Schema.Types.ObjectId, ref: "Course", required: true, index: true },
     completedLessonIds: { type: [String], default: [] },
     progressPercent: { type: Number, default: 0, min: 0, max: 100 },
+    quizScore: { type: Number, default: null },
+    quizPassed: { type: Boolean, default: false },
+    quizAttemptsCount: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: ["active", "completed"], default: "active" },
     enrolledAt: { type: Date, default: Date.now },
     completedAt: { type: Date, default: null },

@@ -300,6 +300,20 @@ export default function StudentsPage() {
             s.status,
           ],
         }}
+        importConfig={{
+          resource: "students",
+          queryKey: "students",
+          sampleHeaders: ["الرقم", "الاسم", "الهاتف", "البريد", "الدورة", "الحالة"],
+          sampleRow: ["STD-9001", "سلمان خالد", "0501112233", "salman@example.com", "React 19", "active"],
+          columnMap: {
+            "الرقم": "studentCode",
+            "الاسم": "name",
+            "الهاتف": "phone",
+            "البريد": "email",
+            "الدورة": "courseName",
+            "الحالة": "status",
+          },
+        }}
       />
 
       {/* Add / Edit Modal */}

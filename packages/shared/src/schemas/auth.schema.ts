@@ -72,6 +72,19 @@ export const adminUpdateUserSchema = z.object({
   password: z.string().min(8).optional().or(z.literal("")),
 });
 
+export const twoFactorLoginSchema = z.object({
+  tempToken: z.string().min(10, "رمز الجلسة المؤقت غير صالح"),
+  code: z.string().trim().length(6, "رمز التحقق الثنائي يجب أن يكون 6 أرقام"),
+});
+
+export const verifyTwoFactorSetupSchema = z.object({
+  code: z.string().trim().length(6, "رمز التحقق الثنائي يجب أن يكون 6 أرقام"),
+});
+
+export const disableTwoFactorSchema = z.object({
+  password: z.string().min(6, "كلمة المرور مطلوبة"),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
@@ -80,6 +93,9 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type AdminCreateUserInput = z.infer<typeof adminCreateUserSchema>;
 export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;
+export type TwoFactorLoginInput = z.infer<typeof twoFactorLoginSchema>;
+export type VerifyTwoFactorSetupInput = z.infer<typeof verifyTwoFactorSetupSchema>;
+export type DisableTwoFactorInput = z.infer<typeof disableTwoFactorSchema>;
 
 export interface UserDTO {
   id: string;
@@ -89,6 +105,7 @@ export interface UserDTO {
   phone?: string;
   avatar?: string;
   isActive: boolean;
+  twoFactorEnabled?: boolean;
   createdAt: string;
 }
 

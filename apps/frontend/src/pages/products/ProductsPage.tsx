@@ -267,6 +267,19 @@ export default function ProductsPage() {
             p.stock,
           ],
         }}
+        importConfig={{
+          resource: "products",
+          queryKey: "products",
+          sampleHeaders: ["المنتج", "SKU", "السعر", "الخصم %", "المخزون"],
+          sampleRow: ["سماعة بلوتوث", "PRD-9901", "85", "10", "15"],
+          columnMap: {
+            "المنتج": "name",
+            SKU: "sku",
+            "السعر": "price",
+            "الخصم %": "discountPercent",
+            "المخزون": "stock",
+          },
+        }}
       />
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>

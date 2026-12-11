@@ -68,3 +68,19 @@ export async function verifyRefreshToken(token: string): Promise<JwtPayload> {
   const { payload } = await jwtVerify(token, getRefreshSecret());
   return payload as unknown as JwtPayload;
 }
+
+export async function signTwoFactorTempToken(userId: string): Promise<string> {
+  return new SignJWT({ sub: userId, purpose: "2fa" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(getAccessSecret());
+}
+
+export async function verifyTwoFactorTempToken(token: string): Promise<{ sub: string }> {
+  const { payload } = await jwtVerify(token, getAccessSecret());
+  if (payload.purpose !== "2fa" || typeof payload.sub !== "string") {
+    throw new Error("Invalid 2FA token");
+  }
+  return { sub: payload.sub };
+}

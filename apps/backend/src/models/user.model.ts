@@ -10,6 +10,8 @@ export interface IUser extends Document {
   phone?: string;
   avatar?: string;
   isActive: boolean;
+  twoFactorEnabled: boolean;
+  twoFactorSecret?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -23,6 +25,8 @@ const userSchema = new Schema<IUser>(
     phone: { type: String, trim: true, default: "" },
     avatar: { type: String, default: "/images/avatar.png" },
     isActive: { type: Boolean, default: true },
+    twoFactorEnabled: { type: Boolean, default: false },
+    twoFactorSecret: { type: String, default: "", select: false },
   },
   { timestamps: true }
 );

@@ -12,3 +12,4 @@ export * from "./schemas/notification.schema";
 export * from "./schemas/settings.schema";
 export * from "./schemas/dashboard.schema";
 export * from "./schemas/student-portal.schema";
+export * from "./schemas/coupon.schema";

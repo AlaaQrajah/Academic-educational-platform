@@ -18,9 +18,11 @@ import {
   Printer,
   Search,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { notify } from "@/components/ToastNotification";
 import type { PaginationMeta } from "@repo/shared";
+import { ImportDialog, type ImportConfig } from "./ImportDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/controls";
@@ -53,6 +55,7 @@ interface DataTableProps<TData extends { id: string }> {
   enableRowSelection?: boolean;
   onBulkDelete?: (ids: string[]) => void;
   exportConfig?: ExportConfig<TData>;
+  importConfig?: ImportConfig;
 }
 
 export function DataTable<TData extends { id: string }>({
@@ -68,10 +71,12 @@ export function DataTable<TData extends { id: string }>({
   enableRowSelection = false,
   onBulkDelete,
   exportConfig,
+  importConfig,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [importOpen, setImportOpen] = useState(false);
 
   const finalColumns: ColumnDef<TData, unknown>[] = enableRowSelection
     ? [
@@ -161,6 +166,17 @@ export function DataTable<TData extends { id: string }>({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {importConfig ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+            >
+              <Upload className="h-3.5 w-3.5 text-primary" />
+              استيراد CSV
+            </Button>
+          ) : null}
           {exportConfig ? (
             <>
               <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
@@ -306,6 +322,14 @@ export function DataTable<TData extends { id: string }>({
             </Button>
           </div>
         </div>
+      ) : null}
+
+      {importConfig ? (
+        <ImportDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          config={importConfig}
+        />
       ) : null}
     </div>
   );

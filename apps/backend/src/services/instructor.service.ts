@@ -41,6 +41,26 @@ function normalizeLessons(lessons?: Array<Record<string, unknown>>) {
   }));
 }
 
+function normalizeQuiz(quiz: unknown) {
+  if (!quiz || typeof quiz !== "object") return undefined;
+  const q = quiz as Record<string, unknown>;
+  const questions = Array.isArray(q.questions)
+    ? (q.questions as Array<Record<string, unknown>>).map((item) => ({
+        id: String(item.id || `q-${nanoid(6)}`),
+        question: String(item.question || ""),
+        options: Array.isArray(item.options) ? item.options.map(String) : [],
+        correctIndex: Number(item.correctIndex || 0),
+        explanation: String(item.explanation || ""),
+      }))
+    : [];
+  return {
+    title: String(q.title || "اختبار إتمام الدورة"),
+    passingScore: Number(q.passingScore || 70),
+    isRequiredForCertificate: Boolean(q.isRequiredForCertificate),
+    questions,
+  };
+}
+
 export const instructorService = {
   async getOverview(user: JwtPayload): Promise<InstructorOverviewDTO> {
     const teacher = await resolveInstructorTeacher(user);
@@ -129,10 +149,12 @@ export const instructorService = {
   async createCourse(user: JwtPayload, data: Record<string, unknown>) {
     const teacher = await resolveInstructorTeacher(user);
     const lessons = normalizeLessons(data.lessons as Array<Record<string, unknown>>);
+    const quiz = normalizeQuiz(data.quiz);
     const created = await courseRepository.create({
       ...data,
       teacherId: teacher._id,
       lessons,
+      ...(quiz ? { quiz } : {}),
     });
     await TeacherModel.findByIdAndUpdate(teacher._id, { $inc: { coursesCount: 1 } });
     await recordAuditLog({
@@ -155,6 +177,9 @@ export const instructorService = {
     const payload = { ...data };
     if (Array.isArray(data.lessons)) {
       payload.lessons = normalizeLessons(data.lessons as Array<Record<string, unknown>>);
+    }
+    if (data.quiz) {
+      payload.quiz = normalizeQuiz(data.quiz);
     }
     const updated = await courseRepository.updateById(courseId, payload);
     await recordAuditLog({

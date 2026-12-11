@@ -31,6 +31,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const setSession = useAuthStore((s) => s.setSession);
   const [submitting, setSubmitting] = useState(false);
+  const [twoFactorTempToken, setTwoFactorTempToken] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
 
   const loginForm = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -68,6 +70,11 @@ export default function LoginPage() {
     try {
       const res = await api.post("/auth/login", values);
       const data = res.data?.data;
+      if (data?.requiresTwoFactor && data?.tempToken) {
+        setTwoFactorTempToken(data.tempToken);
+        notify.info("أدخل رمز التحقق الثنائي (6 أرقام) من تطبيق المصادقة");
+        return;
+      }
       if (data?.user && data?.accessToken) {
         setSession({
           user: data.user,
@@ -81,6 +88,35 @@ export default function LoginPage() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "فشل تسجيل الدخول، تأكد من البيانات";
+      notify.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const onVerifyTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!twoFactorTempToken) return;
+    setSubmitting(true);
+    try {
+      const res = await api.post("/auth/2fa/login", {
+        tempToken: twoFactorTempToken,
+        code: twoFactorCode.trim(),
+      });
+      const data = res.data?.data;
+      if (data?.user && data?.accessToken) {
+        setSession({
+          user: data.user,
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+        });
+        notify.success(`مرحباً بك ${data.user.name}`);
+        navigate(getHomePathForRole(data.user.role));
+      }
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "رمز التحقق الثنائي غير صحيح";
       notify.error(msg);
     } finally {
       setSubmitting(false);
@@ -133,6 +169,44 @@ export default function LoginPage() {
           </TabsList>
 
           <TabsContent value="login">
+            {twoFactorTempToken ? (
+              <form onSubmit={onVerifyTwoFactor} className="space-y-4">
+                <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-center text-xs">
+                  حسابك محمي بالمصادقة الثنائية. أدخل رمز التحقق من تطبيق المصادقة:
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-2fa-code">رمز التحقق (6 أرقام)</Label>
+                  <Input
+                    id="login-2fa-code"
+                    maxLength={6}
+                    dir="ltr"
+                    placeholder="123456"
+                    className="text-center font-mono text-lg tracking-widest"
+                    value={twoFactorCode}
+                    onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, ""))}
+                    required
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={twoFactorCode.length !== 6 || submitting}
+                >
+                  {submitting ? "جاري التحقق..." : "تأكيد الدخول"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={() => {
+                    setTwoFactorTempToken(null);
+                    setTwoFactorCode("");
+                  }}
+                >
+                  العودة لتسجيل الدخول
+                </Button>
+              </form>
+            ) : (
             <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="email">البريد الإلكتروني</Label>
@@ -218,6 +292,7 @@ export default function LoginPage() {
                 </div>
               </div>
             </form>
+            )}
           </TabsContent>
 
           <TabsContent value="register">

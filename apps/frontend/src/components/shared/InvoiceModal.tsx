@@ -1,4 +1,5 @@
 import { Printer } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import type { OrderDTO } from "@repo/shared";
 import { formatCurrency } from "@/lib/utils";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -119,12 +120,48 @@ export function InvoiceModal({
             </table>
           </div>
 
-          {/* Total */}
-          <div className="flex items-center justify-between border-t border-border pt-4">
-            <span className="text-base font-bold">المبلغ الإجمالي المستحق</span>
-            <span className="text-2xl font-extrabold text-primary">
-              {formatCurrency(order.totalAmount)}
-            </span>
+          {/* Total + QR */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+            <div className="space-y-1">
+              {(order.discountAmount ?? 0) > 0 ? (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    المجموع الفرعي: {formatCurrency(order.subtotalAmount ?? order.totalAmount)}
+                  </p>
+                  <p className="text-xs font-semibold text-emerald-600">
+                    خصم ({order.couponCode || "كوبون"}): -{formatCurrency(order.discountAmount ?? 0)}
+                  </p>
+                </>
+              ) : null}
+              <p className="text-base font-bold">المبلغ الإجمالي المستحق</p>
+              <p className="text-2xl font-extrabold text-primary">
+                {formatCurrency(order.totalAmount)}
+              </p>
+              {order.paymentStatus ? (
+                <p className="text-xs text-muted-foreground">
+                  حالة السداد:{" "}
+                  <strong>
+                    {order.paymentStatus === "paid"
+                      ? "مدفوع"
+                      : order.paymentStatus === "failed"
+                        ? "فشل الدفع"
+                        : order.paymentStatus === "refunded"
+                          ? "مسترد"
+                          : "قيد الانتظار"}
+                  </strong>
+                  {order.paymentReference ? ` (${order.paymentReference})` : ""}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex flex-col items-center gap-1 rounded-xl border border-border bg-white p-2">
+              <QRCodeSVG
+                value={`CloudSoft-INV-${order.orderNumber}|${order.totalAmount}|${order.customerEmail}`}
+                size={76}
+              />
+              <span className="text-[10px] font-mono text-slate-600">
+                INV-{order.orderNumber}
+              </span>
+            </div>
           </div>
         </div>
 

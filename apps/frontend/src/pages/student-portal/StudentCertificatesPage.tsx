@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Award, ExternalLink, Printer, ShieldCheck } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import type { CertificateDTO } from "@repo/shared";
 import { api } from "@/lib/axios";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -131,7 +132,7 @@ export default function StudentCertificatesPage() {
                 {activeCert.courseTitle}
               </h4>
 
-              <div className="mt-8 grid grid-cols-3 gap-4 border-t border-border pt-6 text-xs">
+              <div className="mt-8 grid grid-cols-1 items-center gap-4 border-t border-border pt-6 text-xs sm:grid-cols-4">
                 <div>
                   <p className="text-muted-foreground">المدرب المعتمد</p>
                   <p className="mt-1 font-bold">{activeCert.instructorName}</p>
@@ -147,6 +148,15 @@ export default function StudentCertificatesPage() {
                   <p className="mt-1 font-mono font-bold text-primary">
                     {activeCert.certificateCode}
                   </p>
+                </div>
+                <div className="flex flex-col items-center justify-center gap-1">
+                  <div className="rounded-xl border border-border bg-white p-1.5">
+                    <QRCodeSVG
+                      value={`${typeof window !== "undefined" ? window.location.origin : ""}/verify/${activeCert.certificateCode}`}
+                      size={74}
+                    />
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">امسح للتحقق</span>
                 </div>
               </div>
             </div>

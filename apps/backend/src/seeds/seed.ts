@@ -12,8 +12,10 @@ import {
   BookModel,
   CategoryModel,
   CertificateModel,
+  CouponModel,
   CourseModel,
   EnrollmentModel,
+  LessonQuestionModel,
   NotificationModel,
   OrderModel,
   PasswordResetTokenModel,
@@ -62,10 +64,12 @@ async function seed() {
     CategoryModel.deleteMany({}),
     TeacherModel.deleteMany({}),
     CourseModel.deleteMany({}),
+    LessonQuestionModel.deleteMany({}),
     StudentModel.deleteMany({}),
     EnrollmentModel.deleteMany({}),
     CertificateModel.deleteMany({}),
     PasswordResetTokenModel.deleteMany({}),
+    CouponModel.deleteMany({}),
     BookModel.deleteMany({}),
     ProductModel.deleteMany({}),
     OrderModel.deleteMany({}),
@@ -192,19 +196,60 @@ async function seed() {
     },
   ];
 
+  const buildQuiz = (courseTitle: string) => ({
+    title: `الاختبار التقييمي — ${courseTitle}`,
+    passingScore: 70,
+    isRequiredForCertificate: false,
+    questions: [
+      {
+        id: "q-1",
+        question: `ما الهدف الهندسي الأساسي من تنظيم الكود في دورة ${courseTitle}؟`,
+        options: [
+          "فصل المسؤوليات وتسهيل الصيانة والتوسع",
+          "تكرار الكود في كل صفحة",
+          "الاستغناء عن التحقق من البيانات",
+        ],
+        correctIndex: 0,
+        explanation: "فصل المسؤوليات يقلل الأخطاء ويجعل النظام قابلاً للتوسع.",
+      },
+      {
+        id: "q-2",
+        question: "أي أسلوب يضمن أمان وجودة البيانات المتبادلة بين الواجهة والخادم؟",
+        options: [
+          "تجاهل رسائل الخطأ",
+          "التحقق الصارم عبر Zod Schemas المشتركة",
+          "تخزين كلمات المرور كنص صريح",
+        ],
+        correctIndex: 1,
+        explanation: "Zod يضمن تطابق الأنواع وقواعد التحقق في الطرفين.",
+      },
+      {
+        id: "q-3",
+        question: "ما الفائدة من كتابة اختبارات آلية (Automated Tests) قبل النشر؟",
+        options: [
+          "زيادة حجم الحزمة فقط",
+          "تأخير الإطلاق دون فائدة",
+          "اكتشاف الأعطال مبكراً وضمان استقرار التعديلات",
+        ],
+        correctIndex: 2,
+        explanation: "الاختبارات تحمي التطبيق من الأعطال عند أي تحديث مستقبلي.",
+      },
+    ],
+  });
+
   const courses = await CourseModel.create([
-    { title: "احتراف React 19 و TypeScript", description: "بناء تطبيقات ويب متكاملة بمعايير الإنتاج", teacherId: teachers[5]!.id, categoryId: courseCats[0]!.id, price: 149, durationHours: 42, enrolledCount: 38, status: "published", lessons: buildLessons("React 19 و TypeScript") },
-    { title: "معمارية Next.js و MongoDB", description: "تصميم APIs متقدمة وأنظمة مصادقة آمنة", teacherId: teachers[0]!.id, categoryId: courseCats[0]!.id, price: 179, durationHours: 48, enrolledCount: 31, status: "published", lessons: buildLessons("Next.js و MongoDB") },
-    { title: "تطبيقات الذكاء الاصطناعي التوليدي", description: "بناء وكلاء أذكياء وربط نماذج اللغة", teacherId: teachers[3]!.id, categoryId: courseCats[1]!.id, price: 199, durationHours: 36, enrolledCount: 44, status: "published", lessons: buildLessons("الذكاء الاصطناعي التوليدي") },
-    { title: "أساسيات تصميم الواجهات في Figma", description: "من الفكرة إلى نظام تصميم متكامل", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 99, durationHours: 24, enrolledCount: 29, status: "published", lessons: buildLessons("تصميم الواجهات في Figma") },
-    { title: "أمن تطبيقات الويب الحديث", description: "حماية JWT وXSS وCSRF وإدارة الصلاحيات", teacherId: teachers[4]!.id, categoryId: courseCats[0]!.id, price: 159, durationHours: 30, enrolledCount: 19, status: "published", lessons: buildLessons("أمن تطبيقات الويب") },
-    { title: "تحليل البيانات بـ Python", description: "مقدمة عملية في تحليل البيانات ولوحات القياس", teacherId: teachers[7]!.id, categoryId: courseCats[1]!.id, price: 129, durationHours: 28, enrolledCount: 22, status: "published", lessons: buildLessons("تحليل البيانات بـ Python") },
-    { title: "إتقان قواعد البيانات NoSQL", description: "الفهارس والتجميع وتحسين الأداء في MongoDB", teacherId: teachers[2]!.id, categoryId: courseCats[0]!.id, price: 119, durationHours: 20, enrolledCount: 25, status: "completed", lessons: buildLessons("قواعد البيانات NoSQL") },
-    { title: "بناء نظم التصميم بـ Tailwind و Radix", description: "تصميم مكونات وصول شاملة تدعم RTL", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 89, durationHours: 18, enrolledCount: 16, status: "published", lessons: buildLessons("Tailwind و Radix") },
-    { title: "نشر التطبيقات عبر Docker و Turborepo", description: "CI/CD وإدارة حزم Monorepo باحتراف", teacherId: teachers[6]!.id, categoryId: courseCats[0]!.id, price: 139, durationHours: 26, enrolledCount: 14, status: "draft", lessons: buildLessons("Docker و Turborepo") },
-    { title: "تطوير تطبيقات الهواتف الذكية", description: "رحلة متكاملة لبناء تطبيقات سريعة", teacherId: teachers[8]!.id, categoryId: courseCats[0]!.id, price: 169, durationHours: 40, enrolledCount: 21, status: "published", lessons: buildLessons("تطوير تطبيقات الهواتف") },
-    { title: "تعلم الآلة التطبيقي للمبرمجين", description: "نماذج التنبؤ والتصنيف خطوة بخطوة", teacherId: teachers[3]!.id, categoryId: courseCats[1]!.id, price: 189, durationHours: 38, enrolledCount: 27, status: "published", lessons: buildLessons("تعلم الآلة") },
-    { title: "مبادئ تجربة المستخدم للتطبيقات العربية", description: "تحسين تدفق المستخدم والكتابة التفاعلية", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 79, durationHours: 15, enrolledCount: 33, status: "completed", lessons: buildLessons("تجربة المستخدم") },
+    { title: "احتراف React 19 و TypeScript", description: "بناء تطبيقات ويب متكاملة بمعايير الإنتاج", teacherId: teachers[5]!.id, categoryId: courseCats[0]!.id, price: 149, durationHours: 42, enrolledCount: 38, status: "published", lessons: buildLessons("React 19 و TypeScript"), quiz: buildQuiz("React 19 و TypeScript") },
+    { title: "معمارية Next.js و MongoDB", description: "تصميم APIs متقدمة وأنظمة مصادقة آمنة", teacherId: teachers[0]!.id, categoryId: courseCats[0]!.id, price: 179, durationHours: 48, enrolledCount: 31, status: "published", lessons: buildLessons("Next.js و MongoDB"), quiz: buildQuiz("Next.js و MongoDB") },
+    { title: "تطبيقات الذكاء الاصطناعي التوليدي", description: "بناء وكلاء أذكياء وربط نماذج اللغة", teacherId: teachers[3]!.id, categoryId: courseCats[1]!.id, price: 199, durationHours: 36, enrolledCount: 44, status: "published", lessons: buildLessons("الذكاء الاصطناعي التوليدي"), quiz: buildQuiz("الذكاء الاصطناعي التوليدي") },
+    { title: "أساسيات تصميم الواجهات في Figma", description: "من الفكرة إلى نظام تصميم متكامل", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 99, durationHours: 24, enrolledCount: 29, status: "published", lessons: buildLessons("تصميم الواجهات في Figma"), quiz: buildQuiz("تصميم الواجهات في Figma") },
+    { title: "أمن تطبيقات الويب الحديث", description: "حماية JWT وXSS وCSRF وإدارة الصلاحيات", teacherId: teachers[4]!.id, categoryId: courseCats[0]!.id, price: 159, durationHours: 30, enrolledCount: 19, status: "published", lessons: buildLessons("أمن تطبيقات الويب"), quiz: buildQuiz("أمن تطبيقات الويب") },
+    { title: "تحليل البيانات بـ Python", description: "مقدمة عملية في تحليل البيانات ولوحات القياس", teacherId: teachers[7]!.id, categoryId: courseCats[1]!.id, price: 129, durationHours: 28, enrolledCount: 22, status: "published", lessons: buildLessons("تحليل البيانات بـ Python"), quiz: buildQuiz("تحليل البيانات بـ Python") },
+    { title: "إتقان قواعد البيانات NoSQL", description: "الفهارس والتجميع وتحسين الأداء في MongoDB", teacherId: teachers[2]!.id, categoryId: courseCats[0]!.id, price: 119, durationHours: 20, enrolledCount: 25, status: "completed", lessons: buildLessons("قواعد البيانات NoSQL"), quiz: buildQuiz("قواعد البيانات NoSQL") },
+    { title: "بناء نظم التصميم بـ Tailwind و Radix", description: "تصميم مكونات وصول شاملة تدعم RTL", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 89, durationHours: 18, enrolledCount: 16, status: "published", lessons: buildLessons("Tailwind و Radix"), quiz: buildQuiz("Tailwind و Radix") },
+    { title: "نشر التطبيقات عبر Docker و Turborepo", description: "CI/CD وإدارة حزم Monorepo باحتراف", teacherId: teachers[6]!.id, categoryId: courseCats[0]!.id, price: 139, durationHours: 26, enrolledCount: 14, status: "draft", lessons: buildLessons("Docker و Turborepo"), quiz: buildQuiz("Docker و Turborepo") },
+    { title: "تطوير تطبيقات الهواتف الذكية", description: "رحلة متكاملة لبناء تطبيقات سريعة", teacherId: teachers[8]!.id, categoryId: courseCats[0]!.id, price: 169, durationHours: 40, enrolledCount: 21, status: "published", lessons: buildLessons("تطوير تطبيقات الهواتف"), quiz: buildQuiz("تطوير تطبيقات الهواتف") },
+    { title: "تعلم الآلة التطبيقي للمبرمجين", description: "نماذج التنبؤ والتصنيف خطوة بخطوة", teacherId: teachers[3]!.id, categoryId: courseCats[1]!.id, price: 189, durationHours: 38, enrolledCount: 27, status: "published", lessons: buildLessons("تعلم الآلة"), quiz: buildQuiz("تعلم الآلة") },
+    { title: "مبادئ تجربة المستخدم للتطبيقات العربية", description: "تحسين تدفق المستخدم والكتابة التفاعلية", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 79, durationHours: 15, enrolledCount: 33, status: "completed", lessons: buildLessons("تجربة المستخدم"), quiz: buildQuiz("تجربة المستخدم") },
   ]);
 
   const createdStudents = await StudentModel.create(
@@ -340,6 +385,8 @@ async function seed() {
     Array.from({ length: 20 }, (_, i) => {
       const qty = (i % 3) + 1;
       const unitPrice = 45 + i * 10;
+      const total = qty * unitPrice;
+      const st = statuses[i % statuses.length]!;
       return {
         orderNumber: `ORD-${5001 + i}`,
         customerName: STUDENT_NAMES[i % STUDENT_NAMES.length]!,
@@ -355,14 +402,83 @@ async function seed() {
             unitPrice,
           },
         ],
-        totalAmount: qty * unitPrice,
+        subtotalAmount: total,
+        discountAmount: 0,
+        couponCode: "",
+        totalAmount: total,
         paymentMethod: payments[i % payments.length]!,
-        status: statuses[i % statuses.length]!,
+        paymentStatus: st === "delivered" || st === "shipped" ? "paid" : st === "cancelled" ? "refunded" : "pending",
+        status: st,
         notes: "توصيل سريع خلال أوقات الدوام الرسمي",
         createdAt: new Date(Date.now() - i * 3 * 24 * 60 * 60 * 1000),
       };
     })
   );
+
+  await CouponModel.create([
+    {
+      code: "WELCOME20",
+      description: "خصم ترحيبي بنسبة 20% للطلاب الجدد على كافة الطلبات",
+      type: "percentage",
+      value: 20,
+      minOrderAmount: 30,
+      maxDiscount: 80,
+      usageLimit: 500,
+      usedCount: 12,
+      isActive: true,
+    },
+    {
+      code: "CLOUDSOFT15",
+      description: "خصم ثابت بقيمة $15 عند الشراء بقيمة $60 فأكثر",
+      type: "fixed",
+      value: 15,
+      minOrderAmount: 60,
+      maxDiscount: 0,
+      usageLimit: 200,
+      usedCount: 5,
+      isActive: true,
+    },
+    {
+      code: "STUDENT10",
+      description: "خصم 10% طوال العام لحاملي البريد الأكاديمي",
+      type: "percentage",
+      value: 10,
+      minOrderAmount: 0,
+      maxDiscount: 50,
+      usageLimit: 0,
+      usedCount: 28,
+      isActive: true,
+    },
+  ]);
+
+  await LessonQuestionModel.create([
+    {
+      courseId: courses[1]!._id,
+      lessonId: "les-1",
+      authorName: "أحمد محمد الراشد",
+      authorEmail: "student@cloudsoft.dev",
+      question: "هل نستخدم الاتصال المشترك في globalThis لـ MongoDB داخل Next.js Serverless؟",
+      isResolved: true,
+      replies: [
+        {
+          id: "rep-1",
+          authorName: "د. محمد المنصور",
+          authorRole: "instructor",
+          body: "نعم بالتأكيد، تخزين الاتصال في globalThis يمنع فتح اتصالات متكررة أثناء التطوير أو إعادة استدعاء الدوال السحابية.",
+          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        },
+      ],
+    },
+    {
+      courseId: courses[1]!._id,
+      lessonId: "les-2",
+      authorName: "سارة خالد العتيبي",
+      authorEmail: "student2@cloudsoft.dev",
+      question: "أين نضع مخططات التحقق المشتركة بين الباك والفرونت في بنية Monorepo؟",
+      isResolved: false,
+      replies: [],
+    },
+  ]);
 
   await NotificationModel.create([
     { title: "تسجيل طالب جديد", message: "انضم الطالب أحمد محمد الراشد إلى دورة React 19", type: "success", channel: "system", isRead: false, link: "/students" },

@@ -28,6 +28,12 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const PAYMENT_METHODS = ["card", "cash_on_delivery", "bank_transfer"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+export const PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const COUPON_TYPES = ["percentage", "fixed"] as const;
+export type CouponType = (typeof COUPON_TYPES)[number];
+
 export const NOTIFICATION_TYPES = ["info", "success", "warning", "error", "message"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -45,6 +51,7 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "products:manage",
     "categories:manage",
     "orders:manage",
+    "coupons:manage",
     "notifications:read",
     "audit:read",
     "settings:read",
@@ -139,6 +146,13 @@ export const SIDEBAR_NAV_ITEMS: NavItemConfig[] = [
     labelAr: "الشحنات والطلبات",
     labelEn: "Orders",
     icon: "Truck",
+  },
+  {
+    id: "coupons",
+    path: "/coupons",
+    labelAr: "كوبونات الخصم",
+    labelEn: "Coupons",
+    icon: "TicketPercent",
   },
   {
     id: "notifications",

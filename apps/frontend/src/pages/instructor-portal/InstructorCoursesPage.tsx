@@ -8,6 +8,7 @@ import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/use-debounce";
 import { notify } from "@/components/ToastNotification";
 import { useResourceList } from "@/features/shared/use-crud-resource";
+import { CourseCurriculumDialog } from "@/features/courses/CourseCurriculumDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -39,6 +40,7 @@ export default function InstructorCoursesPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CourseDTO | null>(null);
+  const [curriculumCourse, setCurriculumCourse] = useState<CourseDTO | null>(null);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -165,20 +167,31 @@ export default function InstructorCoursesPage() {
     },
     {
       id: "actions",
-      header: "إدارة الدروس",
+      header: "إدارة الدروس والاختبار",
       cell: ({ row }) => (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setEditing(row.original);
-            setFormOpen(true);
-          }}
-        >
-          <Edit className="h-3.5 w-3.5" />
-          تعديل والدروس
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setCurriculumCourse(row.original)}
+          >
+            <BookOpen className="h-3.5 w-3.5 text-primary" />
+            المنهج والاختبار والأسئلة
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setEditing(row.original);
+              setFormOpen(true);
+            }}
+          >
+            <Edit className="h-3.5 w-3.5" />
+            تعديل
+          </Button>
+        </div>
       ),
     },
   ];
@@ -384,6 +397,13 @@ export default function InstructorCoursesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <CourseCurriculumDialog
+        course={curriculumCourse}
+        open={Boolean(curriculumCourse)}
+        onOpenChange={(o) => !o && setCurriculumCourse(null)}
+        endpointPrefix="/instructor/courses"
+      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   ProductModel,
   StudentModel,
 } from "@/models";
+import { getOrSetCache } from "@/utils/cache";
 
 const ARABIC_MONTHS = [
   "يناير",
@@ -25,6 +26,7 @@ const ARABIC_MONTHS = [
 
 export const dashboardService = {
   async getOverview(): Promise<DashboardOverviewDTO> {
+    return getOrSetCache("dashboard:overview", 30, async () => {
     const [
       studentsCount,
       productsStockAgg,
@@ -150,5 +152,6 @@ export const dashboardService = {
         createdAt: new Date(log.createdAt).toISOString(),
       })),
     };
+    });
   },
 };
