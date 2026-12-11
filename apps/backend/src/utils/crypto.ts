@@ -11,15 +11,29 @@ export interface JwtPayload {
   jti?: string;
 }
 
-const getAccessSecret = () =>
-  new TextEncoder().encode(
-    env.JWT_ACCESS_SECRET || "test_access_secret_minimum_32_characters_long_123"
-  );
+const getAccessSecret = () => {
+  const secret =
+    env.JWT_ACCESS_SECRET ||
+    (process.env.NODE_ENV === "test"
+      ? "test_access_secret_minimum_32_characters_long_123"
+      : "");
+  if (!secret || secret.length < 32) {
+    throw new Error("JWT_ACCESS_SECRET is not configured (minimum 32 characters)");
+  }
+  return new TextEncoder().encode(secret);
+};
 
-const getRefreshSecret = () =>
-  new TextEncoder().encode(
-    env.JWT_REFRESH_SECRET || "test_refresh_secret_minimum_32_characters_long_123"
-  );
+const getRefreshSecret = () => {
+  const secret =
+    env.JWT_REFRESH_SECRET ||
+    (process.env.NODE_ENV === "test"
+      ? "test_refresh_secret_minimum_32_characters_long_123"
+      : "");
+  if (!secret || secret.length < 32) {
+    throw new Error("JWT_REFRESH_SECRET is not configured (minimum 32 characters)");
+  }
+  return new TextEncoder().encode(secret);
+};
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12);

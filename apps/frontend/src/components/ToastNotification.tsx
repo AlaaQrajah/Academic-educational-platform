@@ -29,6 +29,7 @@ export function ToastNotification({
       position={position}
       autoClose={autoClose}
       theme={theme}
+      rtl
       newestOnTop
       closeOnClick
       pauseOnHover

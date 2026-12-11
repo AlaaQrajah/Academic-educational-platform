@@ -2,14 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@repo/shared"],
-  serverExternalPackages: [
-    "mongoose",
-    "sharp",
-    "pino",
-    "pino-pretty",
-    "isomorphic-dompurify",
-    "jsdom",
-  ],
+  serverExternalPackages: ["mongoose", "sharp", "pino", "pino-pretty"],
   async headers() {
     return [
       {

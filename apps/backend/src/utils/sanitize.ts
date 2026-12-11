@@ -1,7 +1,10 @@
-import DOMPurify from "isomorphic-dompurify";
-
 export function sanitizeText(value: string): string {
-  return DOMPurify.sanitize(value, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }).trim();
+  return value
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
+    .replace(/<\/?[^>]+(>|$)/g, "")
+    .replace(/\u0000/g, "")
+    .trim();
 }
 
 export function sanitizeObject<T>(input: T): T {
