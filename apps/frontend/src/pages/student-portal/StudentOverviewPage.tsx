@@ -1,13 +1,14 @@
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { notify } from "@/components/ToastNotification";
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   CheckCircle2,
   Clock,
   DollarSign,
   GraduationCap,
+  PlayCircle,
   ShoppingBag,
   Sparkles,
   Truck,
@@ -15,6 +16,7 @@ import {
 import type { StudentPortalOverviewDTO } from "@repo/shared";
 import { api } from "@/lib/axios";
 import { formatCurrency } from "@/lib/utils";
+import { notify } from "@/components/ToastNotification";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -56,19 +58,20 @@ export default function StudentOverviewPage() {
   });
 
   const student = data?.student;
-  const enrolledCourse = data?.enrolledCourse;
+  const enrollments = data?.enrollments ?? [];
+  const enrolledCourseIds = new Set(enrollments.map((e) => e.courseId));
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={`أهلاً بك، ${student?.name || "طالبنا العزيز"}`}
-        description="بوابة الطالب المتكاملة لمتابعة دوراتك، كتبك الدراسية، وطلباتك"
+        description="بوابة الطالب التعليمية لمتابعة دوراتك المسجلة، دروسك، شهاداتك، وطلباتك"
         actions={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link to="/student/books">
-                <BookOpen className="h-4 w-4" />
-                تصفح الكتب
+              <Link to="/student/certificates">
+                <Award className="h-4 w-4 text-amber-500" />
+                شهاداتي ({data?.certificatesCount ?? 0})
               </Link>
             </Button>
             <Button asChild>
@@ -95,19 +98,17 @@ export default function StudentOverviewPage() {
                 {student?.status ? <StatusBadge status={student.status} /> : null}
               </div>
               <h2 className="text-xl font-extrabold">
-                {enrolledCourse
-                  ? `دورتك الحالية: ${enrolledCourse.title}`
-                  : "لم تسجل في دورة تدريبية بعد"}
+                {enrollments.length > 0
+                  ? `أنت مسجل في ${enrollments.length} دورة تدريبية`
+                  : "لم تسجل في أي دورة تدريبية بعد"}
               </h2>
               <p className="text-sm text-white/80">
-                {enrolledCourse
-                  ? `المدرب: ${enrolledCourse.teacherName || "هيئة التدريس"} • ${enrolledCourse.durationHours} ساعة تدريبية`
-                  : "اختر إحدى الدورات التدريبية المميزة أدناه وابدأ رحلتك التعليمية الآن."}
+                أكمل الدروس داخل كل دورة بنسبة 100% ليصدر لك النظام شهادة إتمام معتمدة تلقائياً.
               </p>
             </div>
             <Button asChild variant="secondary" className="shrink-0">
               <Link to="/student/courses">
-                {enrolledCourse ? "تغيير أو استكشاف الدورات" : "التسجيل في دورة"}
+                متابعة التعلم
                 <ArrowLeft className="h-4 w-4" />
               </Link>
             </Button>
@@ -119,21 +120,21 @@ export default function StudentOverviewPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           {
-            label: "الدورات المتاحة",
-            value: data?.stats.coursesAvailable ?? 0,
+            label: "دوراتي المسجلة",
+            value: data?.stats.enrolledCoursesCount ?? 0,
             icon: GraduationCap,
             color: "from-blue-600 to-indigo-600",
+          },
+          {
+            label: "الشهادات المكتسبة",
+            value: data?.certificatesCount ?? 0,
+            icon: Award,
+            color: "from-emerald-600 to-teal-600",
           },
           {
             label: "الكتب والمراجع",
             value: data?.stats.booksAvailable ?? 0,
             icon: BookOpen,
-            color: "from-emerald-600 to-teal-600",
-          },
-          {
-            label: "طلباتي وشحناتي",
-            value: data?.stats.myOrdersCount ?? 0,
-            icon: Truck,
             color: "from-amber-600 to-orange-600",
           },
           {
@@ -163,6 +164,65 @@ export default function StudentOverviewPage() {
         })}
       </div>
 
+      {/* Active Enrollments Progress */}
+      {enrollments.length > 0 ? (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <PlayCircle className="h-5 w-5 text-primary" />
+              دوراتي الحالية ونسبة الإنجاز
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {enrollments.map((enr) => (
+              <div
+                key={enr.id}
+                className="flex flex-col justify-between rounded-xl border border-border bg-muted/20 p-4"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-bold text-foreground">
+                      {enr.course?.title || "دورة تدريبية"}
+                    </h4>
+                    <Badge
+                      variant={enr.status === "completed" ? "success" : "default"}
+                    >
+                      {enr.progressPercent}%
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    المدرب: {enr.course?.teacherName || "—"} •{" "}
+                    {enr.course?.lessons?.length ?? 0} دروس
+                  </p>
+                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all"
+                      style={{ width: `${enr.progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <Button asChild size="sm" className="flex-1">
+                    <Link to={`/student/courses/${enr.courseId}/learn`}>
+                      <PlayCircle className="h-4 w-4" />
+                      {enr.status === "completed" ? "مراجعة الدروس" : "متابعة الدروس"}
+                    </Link>
+                  </Button>
+                  {enr.status === "completed" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/student/certificates">
+                        <Award className="h-4 w-4 text-amber-500" />
+                        الشهادة
+                      </Link>
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Recommended Courses + Recent Orders */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
@@ -181,7 +241,7 @@ export default function StudentOverviewPage() {
                   <Skeleton key={i} className="h-36 w-full" />
                 ))
               : (data?.recommendedCourses ?? []).map((course) => {
-                  const isEnrolled = enrolledCourse?.id === course.id;
+                  const isEnrolled = enrolledCourseIds.has(course.id);
                   return (
                     <div
                       key={course.id}
@@ -204,10 +264,12 @@ export default function StudentOverviewPage() {
                       </div>
                       <div className="mt-4">
                         {isEnrolled ? (
-                          <Badge variant="success" className="w-full justify-center py-1.5">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            مسجل حالياً
-                          </Badge>
+                          <Button asChild size="sm" variant="outline" className="w-full">
+                            <Link to={`/student/courses/${course.id}/learn`}>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              دخول للدروس
+                            </Link>
+                          </Button>
                         ) : (
                           <Button
                             size="sm"

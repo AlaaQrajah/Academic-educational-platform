@@ -1,18 +1,19 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { notify } from "@/components/ToastNotification";
 import {
-  CheckCircle2,
   Clock,
   GraduationCap,
+  PlayCircle,
   Search,
   UserCheck,
   Users,
 } from "lucide-react";
-import type { CourseDTO, StudentPortalOverviewDTO } from "@repo/shared";
+import type { CourseDTO, EnrollmentDTO } from "@repo/shared";
 import { api } from "@/lib/axios";
 import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/use-debounce";
+import { notify } from "@/components/ToastNotification";
 import { useResourceList } from "@/features/shared/use-crud-resource";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -35,11 +36,11 @@ export default function StudentCoursesPage() {
   const debouncedSearch = useDebounce(search, 300);
   const [selectedCourse, setSelectedCourse] = useState<CourseDTO | null>(null);
 
-  const { data: overview } = useQuery({
-    queryKey: ["student-portal", "overview"],
+  const { data: enrollmentsData } = useQuery({
+    queryKey: ["student-portal", "enrollments"],
     queryFn: async () => {
-      const res = await api.get<{ data: StudentPortalOverviewDTO }>(
-        "/student-portal/overview"
+      const res = await api.get<{ data: EnrollmentDTO[] }>(
+        "/student-portal/enrollments"
       );
       return res.data.data;
     },
@@ -61,7 +62,7 @@ export default function StudentCoursesPage() {
         queryClient.invalidateQueries({ queryKey: ["student-portal"] }),
         queryClient.invalidateQueries({ queryKey: ["courses"] }),
       ]);
-      notify.success("تم تسجيلك في الدورة بنجاح!");
+      notify.success("تم تسجيلك في الدورة بنجاح! يمكنك بدء الدروس الآن");
       setSelectedCourse(null);
     },
     onError: (err: unknown) => {
@@ -72,14 +73,16 @@ export default function StudentCoursesPage() {
     },
   });
 
-  const enrolledId = overview?.enrolledCourse?.id;
+  const enrollmentMap = new Map(
+    (enrollmentsData ?? []).map((e) => [e.courseId, e])
+  );
   const courses = data?.data ?? [];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="الدورات التدريبية"
-        description="تصفح الدورات المتاحة وسجّل في الدورة المناسبة لمسارك التعليمي"
+        title="الدورات التدريبية والدروس"
+        description="يمكنك التسجيل في عدة دورات ومتابعة الدروس وإصدار شهادات الإتمام"
       />
 
       <div className="relative max-w-md">
@@ -103,7 +106,7 @@ export default function StudentCoursesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {courses.map((course) => {
-            const isEnrolled = enrolledId === course.id;
+            const enrollment = enrollmentMap.get(course.id);
             return (
               <Card
                 key={course.id}
@@ -139,7 +142,7 @@ export default function StudentCoursesPage() {
                       <div className="flex items-center gap-4">
                         <span className="flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" />
-                          {course.durationHours} ساعة
+                          {course.durationHours} ساعة ({course.lessons?.length ?? 0} دروس)
                         </span>
                         <span className="flex items-center gap-1">
                           <Users className="h-3.5 w-3.5" />
@@ -147,6 +150,21 @@ export default function StudentCoursesPage() {
                         </span>
                       </div>
                     </div>
+
+                    {enrollment ? (
+                      <div className="mt-3 space-y-1">
+                        <div className="flex justify-between text-[11px] font-bold">
+                          <span>نسبة الإنجاز</span>
+                          <span>{enrollment.progressPercent}%</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full rounded-full bg-emerald-500"
+                            style={{ width: `${enrollment.progressPercent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="mt-5 flex items-center gap-2">
@@ -158,14 +176,13 @@ export default function StudentCoursesPage() {
                     >
                       التفاصيل
                     </Button>
-                    {isEnrolled ? (
-                      <Badge
-                        variant="success"
-                        className="flex-1 justify-center py-2"
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        مسجل حالياً
-                      </Badge>
+                    {enrollment ? (
+                      <Button asChild size="sm" className="flex-1">
+                        <Link to={`/student/courses/${course.id}/learn`}>
+                          <PlayCircle className="h-4 w-4" />
+                          دخول للدروس
+                        </Link>
+                      </Button>
                     ) : (
                       <Button
                         type="button"
@@ -202,8 +219,8 @@ export default function StudentCoursesPage() {
                   <span className="font-semibold">{selectedCourse.teacherName}</span>
                 </div>
                 <div className="flex justify-between px-4 py-2.5">
-                  <span className="text-muted-foreground">التصنيف</span>
-                  <span>{selectedCourse.categoryName}</span>
+                  <span className="text-muted-foreground">عدد الدروس</span>
+                  <span>{selectedCourse.lessons?.length ?? 0} دروس</span>
                 </div>
                 <div className="flex justify-between px-4 py-2.5">
                   <span className="text-muted-foreground">المدة</span>
@@ -224,7 +241,13 @@ export default function StudentCoursesPage() {
                 >
                   إغلاق
                 </Button>
-                {enrolledId !== selectedCourse.id ? (
+                {enrollmentMap.has(selectedCourse.id) ? (
+                  <Button asChild>
+                    <Link to={`/student/courses/${selectedCourse.id}/learn`}>
+                      فتح مشغل الدروس
+                    </Link>
+                  </Button>
+                ) : (
                   <Button
                     type="button"
                     disabled={enrollMutation.isPending}
@@ -232,7 +255,7 @@ export default function StudentCoursesPage() {
                   >
                     تأكيد التسجيل في الدورة
                   </Button>
-                ) : null}
+                )}
               </DialogFooter>
             </div>
           ) : null}

@@ -11,9 +11,12 @@ import {
   AuditLogModel,
   BookModel,
   CategoryModel,
+  CertificateModel,
   CourseModel,
+  EnrollmentModel,
   NotificationModel,
   OrderModel,
+  PasswordResetTokenModel,
   ProductModel,
   SettingsModel,
   StudentModel,
@@ -60,6 +63,9 @@ async function seed() {
     TeacherModel.deleteMany({}),
     CourseModel.deleteMany({}),
     StudentModel.deleteMany({}),
+    EnrollmentModel.deleteMany({}),
+    CertificateModel.deleteMany({}),
+    PasswordResetTokenModel.deleteMany({}),
     BookModel.deleteMany({}),
     ProductModel.deleteMany({}),
     OrderModel.deleteMany({}),
@@ -70,6 +76,7 @@ async function seed() {
 
   const adminPass = await hashPassword("Admin@123456");
   const managerPass = await hashPassword("Manager@123456");
+  const instructorPass = await hashPassword("Instructor@123456");
   const studentPass = await hashPassword("Student@123456");
 
   const [adminUser] = await UserModel.create([
@@ -88,6 +95,15 @@ async function seed() {
       passwordHash: managerPass,
       role: "manager",
       phone: "0507654321",
+      avatar: "/images/avatar.png",
+      isActive: true,
+    },
+    {
+      name: "د. محمد المنصور",
+      email: "instructor@cloudsoft.dev",
+      passwordHash: instructorPass,
+      role: "instructor",
+      phone: "0551112201",
       avatar: "/images/avatar.png",
       isActive: true,
     },
@@ -129,7 +145,7 @@ async function seed() {
   const productCats = categories.filter((c) => c.type === "product");
 
   const teachers = await TeacherModel.create([
-    { name: "د. محمد المنصور", email: "m.mansour@cloudsoft.dev", phone: "0551112201", specialization: "هندسة الويب الحديثة", qualification: "دكتوراه علوم الحاسوب", rating: 4.9, coursesCount: 2, status: "active", bio: "خبرة 12 عاماً في بناء الأنظمة السحابية" },
+    { name: "د. محمد المنصور", email: "instructor@cloudsoft.dev", phone: "0551112201", specialization: "هندسة الويب الحديثة", qualification: "دكتوراه علوم الحاسوب", rating: 4.9, coursesCount: 2, status: "active", bio: "خبرة 12 عاماً في بناء الأنظمة السحابية" },
     { name: "م. ريم العلي", email: "reem.ali@cloudsoft.dev", phone: "0551112202", specialization: "تصميم تجربة المستخدم", qualification: "ماجستير تصميم رقمي", rating: 4.8, coursesCount: 2, status: "active", bio: "مصممة منتجات رقمية معتمدة" },
     { name: "أ. خالد الزعبي", email: "khaled.z@cloudsoft.dev", phone: "0551112203", specialization: "قواعد البيانات MongoDB", qualification: "بكالوريوس هندسة برمجيات", rating: 4.7, coursesCount: 1, status: "active", bio: "معماري بيانات في شركات التقنية" },
     { name: "د. ندى الحسن", email: "nada.h@cloudsoft.dev", phone: "0551112204", specialization: "الذكاء الاصطناعي", qualification: "دكتوراه تعلم الآلة", rating: 5.0, coursesCount: 2, status: "active", bio: "باحثة في معالجة اللغة العربية" },
@@ -141,39 +157,116 @@ async function seed() {
     { name: "أ. هالة يوسف", email: "hala.y@cloudsoft.dev", phone: "0551112210", specialization: "إدارة المشاريع الرشيقة", qualification: "PMP & Scrum Master", rating: 4.5, coursesCount: 0, status: "inactive", bio: "مدربة إدارة فرق التطوير" },
   ]);
 
+  const buildLessons = (courseTitle: string) => [
+    {
+      id: "les-1",
+      title: `مدخل ومقدمة في ${courseTitle}`,
+      durationMinutes: 20,
+      videoUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+      content: `شرح تمهيدي لخطة العمل والأدوات المطلوبة في ${courseTitle}.`,
+      order: 1,
+    },
+    {
+      id: "les-2",
+      title: "تهيئة بيئة التطوير وبناء النواة",
+      durationMinutes: 35,
+      videoUrl: "",
+      content: "إعداد المشروع، تثبيت المكتبات الأساسية، وتنظيم المجلدات بمعايير الإنتاج.",
+      order: 2,
+    },
+    {
+      id: "les-3",
+      title: "التطبيق العملي وبناء الوحدات التفاعلية",
+      durationMinutes: 45,
+      videoUrl: "",
+      content: "تطبيق عملي شامل لربط الواجهة بالبيانات مع أفضل الممارسات الهندسية.",
+      order: 3,
+    },
+    {
+      id: "les-4",
+      title: "الاختبار والنشر النهائي للمشروع",
+      durationMinutes: 30,
+      videoUrl: "",
+      content: "فحص الأداء، معالجة الأخطاء، ونشر المشروع على السحابة.",
+      order: 4,
+    },
+  ];
+
   const courses = await CourseModel.create([
-    { title: "احتراف React 19 و TypeScript", description: "بناء تطبيقات ويب متكاملة بمعايير الإنتاج", teacherId: teachers[5]!.id, categoryId: courseCats[0]!.id, price: 149, durationHours: 42, enrolledCount: 38, status: "published" },
-    { title: "معمارية Next.js و MongoDB", description: "تصميم APIs متقدمة وأنظمة مصادقة آمنة", teacherId: teachers[0]!.id, categoryId: courseCats[0]!.id, price: 179, durationHours: 48, enrolledCount: 31, status: "published" },
-    { title: "تطبيقات الذكاء الاصطناعي التوليدي", description: "بناء وكلاء أذكياء وربط نماذج اللغة", teacherId: teachers[3]!.id, categoryId: courseCats[1]!.id, price: 199, durationHours: 36, enrolledCount: 44, status: "published" },
-    { title: "أساسيات تصميم الواجهات في Figma", description: "من الفكرة إلى نظام تصميم متكامل", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 99, durationHours: 24, enrolledCount: 29, status: "published" },
-    { title: "أمن تطبيقات الويب الحديث", description: "حماية JWT وXSS وCSRF وإدارة الصلاحيات", teacherId: teachers[4]!.id, categoryId: courseCats[0]!.id, price: 159, durationHours: 30, enrolledCount: 19, status: "published" },
-    { title: "تحليل البيانات بـ Python", description: "مقدمة عملية في تحليل البيانات ولوحات القياس", teacherId: teachers[7]!.id, categoryId: courseCats[1]!.id, price: 129, durationHours: 28, enrolledCount: 22, status: "published" },
-    { title: "إتقان قواعد البيانات NoSQL", description: "الفهارس والتجميع وتحسين الأداء في MongoDB", teacherId: teachers[2]!.id, categoryId: courseCats[0]!.id, price: 119, durationHours: 20, enrolledCount: 25, status: "completed" },
-    { title: "بناء نظم التصميم بـ Tailwind و Radix", description: "تصميم مكونات وصول شاملة تدعم RTL", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 89, durationHours: 18, enrolledCount: 16, status: "published" },
-    { title: "نشر التطبيقات عبر Docker و Turborepo", description: "CI/CD وإدارة حزم Monorepo باحتراف", teacherId: teachers[6]!.id, categoryId: courseCats[0]!.id, price: 139, durationHours: 26, enrolledCount: 14, status: "draft" },
-    { title: "تطوير تطبيقات الهواتف الذكية", description: "رحلة متكاملة لبناء تطبيقات سريعة", teacherId: teachers[8]!.id, categoryId: courseCats[0]!.id, price: 169, durationHours: 40, enrolledCount: 21, status: "published" },
-    { title: "تعلم الآلة التطبيقي للمبرمجين", description: "نماذج التنبؤ والتصنيف خطوة بخطوة", teacherId: teachers[3]!.id, categoryId: courseCats[1]!.id, price: 189, durationHours: 38, enrolledCount: 27, status: "published" },
-    { title: "مبادئ تجربة المستخدم للتطبيقات العربية", description: "تحسين تدفق المستخدم والكتابة التفاعلية", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 79, durationHours: 15, enrolledCount: 33, status: "completed" },
+    { title: "احتراف React 19 و TypeScript", description: "بناء تطبيقات ويب متكاملة بمعايير الإنتاج", teacherId: teachers[5]!.id, categoryId: courseCats[0]!.id, price: 149, durationHours: 42, enrolledCount: 38, status: "published", lessons: buildLessons("React 19 و TypeScript") },
+    { title: "معمارية Next.js و MongoDB", description: "تصميم APIs متقدمة وأنظمة مصادقة آمنة", teacherId: teachers[0]!.id, categoryId: courseCats[0]!.id, price: 179, durationHours: 48, enrolledCount: 31, status: "published", lessons: buildLessons("Next.js و MongoDB") },
+    { title: "تطبيقات الذكاء الاصطناعي التوليدي", description: "بناء وكلاء أذكياء وربط نماذج اللغة", teacherId: teachers[3]!.id, categoryId: courseCats[1]!.id, price: 199, durationHours: 36, enrolledCount: 44, status: "published", lessons: buildLessons("الذكاء الاصطناعي التوليدي") },
+    { title: "أساسيات تصميم الواجهات في Figma", description: "من الفكرة إلى نظام تصميم متكامل", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 99, durationHours: 24, enrolledCount: 29, status: "published", lessons: buildLessons("تصميم الواجهات في Figma") },
+    { title: "أمن تطبيقات الويب الحديث", description: "حماية JWT وXSS وCSRF وإدارة الصلاحيات", teacherId: teachers[4]!.id, categoryId: courseCats[0]!.id, price: 159, durationHours: 30, enrolledCount: 19, status: "published", lessons: buildLessons("أمن تطبيقات الويب") },
+    { title: "تحليل البيانات بـ Python", description: "مقدمة عملية في تحليل البيانات ولوحات القياس", teacherId: teachers[7]!.id, categoryId: courseCats[1]!.id, price: 129, durationHours: 28, enrolledCount: 22, status: "published", lessons: buildLessons("تحليل البيانات بـ Python") },
+    { title: "إتقان قواعد البيانات NoSQL", description: "الفهارس والتجميع وتحسين الأداء في MongoDB", teacherId: teachers[2]!.id, categoryId: courseCats[0]!.id, price: 119, durationHours: 20, enrolledCount: 25, status: "completed", lessons: buildLessons("قواعد البيانات NoSQL") },
+    { title: "بناء نظم التصميم بـ Tailwind و Radix", description: "تصميم مكونات وصول شاملة تدعم RTL", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 89, durationHours: 18, enrolledCount: 16, status: "published", lessons: buildLessons("Tailwind و Radix") },
+    { title: "نشر التطبيقات عبر Docker و Turborepo", description: "CI/CD وإدارة حزم Monorepo باحتراف", teacherId: teachers[6]!.id, categoryId: courseCats[0]!.id, price: 139, durationHours: 26, enrolledCount: 14, status: "draft", lessons: buildLessons("Docker و Turborepo") },
+    { title: "تطوير تطبيقات الهواتف الذكية", description: "رحلة متكاملة لبناء تطبيقات سريعة", teacherId: teachers[8]!.id, categoryId: courseCats[0]!.id, price: 169, durationHours: 40, enrolledCount: 21, status: "published", lessons: buildLessons("تطوير تطبيقات الهواتف") },
+    { title: "تعلم الآلة التطبيقي للمبرمجين", description: "نماذج التنبؤ والتصنيف خطوة بخطوة", teacherId: teachers[3]!.id, categoryId: courseCats[1]!.id, price: 189, durationHours: 38, enrolledCount: 27, status: "published", lessons: buildLessons("تعلم الآلة") },
+    { title: "مبادئ تجربة المستخدم للتطبيقات العربية", description: "تحسين تدفق المستخدم والكتابة التفاعلية", teacherId: teachers[1]!.id, categoryId: courseCats[2]!.id, price: 79, durationHours: 15, enrolledCount: 33, status: "completed", lessons: buildLessons("تجربة المستخدم") },
   ]);
 
-  const studentDocs = STUDENT_NAMES.map((name, i) => {
-    const course = courses[i % courses.length]!;
-    const status = i % 7 === 0 ? "suspended" : i % 5 === 0 ? "graduated" : "active";
-    return {
-      studentCode: `STD-${1001 + i}`,
-      name,
-      email: i === 0 ? "student@cloudsoft.dev" : `student${i + 1}@cloudsoft.dev`,
-      phone: `050${String(1000000 + i * 3719).slice(0, 7)}`,
-      courseId: course.id,
-      courseName: course.title,
-      status,
-      avatar: "/images/avatar.png",
-      notes: "طالب منتظم في الحضور وتسليم المشاريع العملية.",
-      totalPaid: course.price,
-      enrolledAt: new Date(Date.now() - i * 4 * 24 * 60 * 60 * 1000),
-    };
+  const createdStudents = await StudentModel.create(
+    STUDENT_NAMES.map((name, i) => {
+      const course = courses[i % courses.length]!;
+      const status = i % 7 === 0 ? "suspended" : i % 5 === 0 ? "graduated" : "active";
+      return {
+        studentCode: `STD-${1001 + i}`,
+        name,
+        email: i === 0 ? "student@cloudsoft.dev" : `student${i + 1}@cloudsoft.dev`,
+        phone: `050${String(1000000 + i * 3719).slice(0, 7)}`,
+        courseId: course.id,
+        courseName: course.title,
+        status,
+        avatar: "/images/avatar.png",
+        notes: "طالب منتظم في الحضور وتسليم المشاريع العملية.",
+        totalPaid: course.price,
+        enrolledAt: new Date(Date.now() - i * 4 * 24 * 60 * 60 * 1000),
+      };
+    })
+  );
+
+  await EnrollmentModel.create([
+    {
+      studentId: createdStudents[0]!._id,
+      studentEmail: "student@cloudsoft.dev",
+      courseId: courses[0]!._id,
+      completedLessonIds: ["les-1", "les-2", "les-3", "les-4"],
+      progressPercent: 100,
+      status: "completed",
+      enrolledAt: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000),
+      completedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+    },
+    {
+      studentId: createdStudents[0]!._id,
+      studentEmail: "student@cloudsoft.dev",
+      courseId: courses[1]!._id,
+      completedLessonIds: ["les-1", "les-2"],
+      progressPercent: 50,
+      status: "active",
+      enrolledAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+    },
+    {
+      studentId: createdStudents[1]!._id,
+      studentEmail: "student2@cloudsoft.dev",
+      courseId: courses[1]!._id,
+      completedLessonIds: ["les-1", "les-2", "les-3"],
+      progressPercent: 75,
+      status: "active",
+      enrolledAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+    },
+  ]);
+
+  await CertificateModel.create({
+    certificateCode: "CERT-2026-CS1001",
+    studentName: "أحمد محمد الراشد",
+    studentEmail: "student@cloudsoft.dev",
+    courseId: courses[0]!._id,
+    courseTitle: courses[0]!.title,
+    instructorName: teachers[5]!.name,
+    issuedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
   });
-  await StudentModel.create(studentDocs);
 
   await BookModel.create(
     Array.from({ length: 15 }, (_, i) => ({

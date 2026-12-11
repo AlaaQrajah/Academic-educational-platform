@@ -17,8 +17,9 @@ describe("Frontend UI Tests", () => {
     );
 
     expect(screen.getByText("منصة CloudSoft Pro")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /دخول كمدير/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /دخول كطالب/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^مدير$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^مدرس$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^طالب$/i })).toBeInTheDocument();
   });
 
   it("renders StatusBadge in Arabic cleanly", () => {

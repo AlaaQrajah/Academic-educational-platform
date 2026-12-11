@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, Plus, Trash2 } from "lucide-react";
+import { Eye, FileText, Plus, Trash2 } from "lucide-react";
 import { notify } from "@/components/ToastNotification";
 import {
   ORDER_STATUSES,
@@ -23,6 +23,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { InvoiceModal } from "@/components/shared/InvoiceModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,6 +60,7 @@ export default function OrdersPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [details, setDetails] = useState<OrderDTO | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState<OrderDTO | null>(null);
   const [deleting, setDeleting] = useState<OrderDTO | null>(null);
 
   const { data, isLoading } = useResourceList<OrderDTO>("orders", "/orders", {
@@ -203,8 +205,18 @@ export default function OrdersPage() {
             variant="outline"
             size="sm"
             onClick={() => setDetails(row.original)}
+            title="تفاصيل"
           >
             <Eye className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setInvoiceOrder(row.original)}
+            title="معاينة وطباعة الفاتورة"
+          >
+            <FileText className="h-3.5 w-3.5 text-primary" />
           </Button>
           <Button
             type="button"
@@ -381,6 +393,12 @@ export default function OrdersPage() {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <InvoiceModal
+        order={invoiceOrder}
+        open={Boolean(invoiceOrder)}
+        onOpenChange={(o) => !o && setInvoiceOrder(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(deleting)}

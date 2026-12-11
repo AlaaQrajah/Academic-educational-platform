@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CheckCircle2, Eye, PackageCheck, Truck } from "lucide-react";
+import { CheckCircle2, Eye, FileText, PackageCheck, Truck } from "lucide-react";
 import type { OrderDTO, OrderStatus } from "@repo/shared";
 import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useResourceList } from "@/features/shared/use-crud-resource";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
+import { InvoiceModal } from "@/components/shared/InvoiceModal";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +37,7 @@ export default function StudentOrdersPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const debouncedSearch = useDebounce(search, 300);
   const [details, setDetails] = useState<OrderDTO | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState<OrderDTO | null>(null);
 
   const { data, isLoading } = useResourceList<OrderDTO>(
     "student-orders",
@@ -96,17 +98,28 @@ export default function StudentOrdersPage() {
     },
     {
       id: "actions",
-      header: "التفاصيل",
+      header: "العمليات",
       cell: ({ row }) => (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setDetails(row.original)}
-        >
-          <Eye className="h-3.5 w-3.5" />
-          تتبع الطلب
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setDetails(row.original)}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            تتبع
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setInvoiceOrder(row.original)}
+          >
+            <FileText className="h-3.5 w-3.5 text-primary" />
+            الفاتورة
+          </Button>
+        </div>
       ),
     },
   ];
@@ -149,6 +162,12 @@ export default function StudentOrdersPage() {
             </SelectContent>
           </Select>
         }
+      />
+
+      <InvoiceModal
+        order={invoiceOrder}
+        open={Boolean(invoiceOrder)}
+        onOpenChange={(o) => !o && setInvoiceOrder(null)}
       />
 
       <Dialog open={Boolean(details)} onOpenChange={(o) => !o && setDetails(null)}>

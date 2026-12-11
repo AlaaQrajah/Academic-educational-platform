@@ -182,6 +182,16 @@ export const courseService = {
     return mapPopulatedCourse(doc.toJSON() as Record<string, unknown>);
   },
   async create(data: Record<string, unknown>, actor?: JwtPayload | null) {
+    if (Array.isArray(data.lessons)) {
+      data.lessons = (data.lessons as Array<Record<string, unknown>>).map((l, idx) => ({
+        id: String(l.id || `les-${nanoid(6)}`),
+        title: String(l.title || ""),
+        durationMinutes: Number(l.durationMinutes || 15),
+        videoUrl: String(l.videoUrl || ""),
+        content: String(l.content || ""),
+        order: Number(l.order || idx + 1),
+      }));
+    }
     const created = await courseRepository.create(data);
     if (data.teacherId) {
       await TeacherModel.findByIdAndUpdate(data.teacherId, { $inc: { coursesCount: 1 } });
@@ -196,6 +206,16 @@ export const courseService = {
     return this.getById(created.id);
   },
   async update(id: string, data: Record<string, unknown>, actor?: JwtPayload | null) {
+    if (Array.isArray(data.lessons)) {
+      data.lessons = (data.lessons as Array<Record<string, unknown>>).map((l, idx) => ({
+        id: String(l.id || `les-${nanoid(6)}`),
+        title: String(l.title || ""),
+        durationMinutes: Number(l.durationMinutes || 15),
+        videoUrl: String(l.videoUrl || ""),
+        content: String(l.content || ""),
+        order: Number(l.order || idx + 1),
+      }));
+    }
     const updated = await courseRepository.updateById(id, data);
     if (!updated) throw AppError.notFound("الدورة غير موجودة");
     await recordAuditLog({

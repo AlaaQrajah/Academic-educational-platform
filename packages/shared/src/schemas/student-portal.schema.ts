@@ -8,6 +8,11 @@ export const studentEnrollSchema = z.object({
   courseId: z.string().min(1, "يرجى تحديد الدورة المطلوبة"),
 });
 
+export const toggleLessonSchema = z.object({
+  lessonId: z.string().min(1, "يرجى تحديد الدرس"),
+  completed: z.boolean().default(true),
+});
+
 export const studentCheckoutItemSchema = z.object({
   itemType: z.enum(["book", "product"]),
   itemId: z.string().min(1),
@@ -22,12 +27,39 @@ export const studentCheckoutSchema = z.object({
 });
 
 export type StudentEnrollInput = z.infer<typeof studentEnrollSchema>;
+export type ToggleLessonInput = z.infer<typeof toggleLessonSchema>;
 export type StudentCheckoutInput = z.infer<typeof studentCheckoutSchema>;
+
+export interface EnrollmentDTO {
+  id: string;
+  studentEmail: string;
+  courseId: string;
+  course?: CourseDTO | null;
+  completedLessonIds: string[];
+  progressPercent: number;
+  status: "active" | "completed";
+  enrolledAt: string;
+  completedAt?: string | null;
+}
+
+export interface CertificateDTO {
+  id: string;
+  certificateCode: string;
+  studentName: string;
+  studentEmail: string;
+  courseId: string;
+  courseTitle: string;
+  instructorName: string;
+  issuedAt: string;
+}
 
 export interface StudentPortalOverviewDTO {
   student: StudentDTO | null;
   enrolledCourse: CourseDTO | null;
+  enrollments: EnrollmentDTO[];
+  certificatesCount: number;
   stats: {
+    enrolledCoursesCount: number;
     coursesAvailable: number;
     booksAvailable: number;
     myOrdersCount: number;
@@ -35,4 +67,26 @@ export interface StudentPortalOverviewDTO {
   };
   recentOrders: OrderDTO[];
   recommendedCourses: CourseDTO[];
+}
+
+export interface InstructorOverviewDTO {
+  teacherName: string;
+  specialization: string;
+  rating: number;
+  stats: {
+    myCoursesCount: number;
+    totalStudentsCount: number;
+    completedEnrollmentsCount: number;
+    avgProgressPercent: number;
+  };
+  courses: CourseDTO[];
+  recentEnrollments: Array<{
+    id: string;
+    studentName: string;
+    studentEmail: string;
+    courseTitle: string;
+    progressPercent: number;
+    status: "active" | "completed";
+    enrolledAt: string;
+  }>;
 }

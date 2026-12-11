@@ -7,8 +7,10 @@ import type {
   Role,
   UpdateProfileInput,
 } from "@repo/shared";
-import { SessionModel, StudentModel, UserModel } from "@/models";
+import { env } from "@/config/env";
+import { PasswordResetTokenModel, SessionModel, StudentModel, UserModel } from "@/models";
 import { AppError } from "@/utils/api-error";
+import { sendEmail } from "./email.service";
 import {
   hashPassword,
   signAccessToken,
@@ -207,5 +209,69 @@ export const authService = {
     user.passwordHash = await hashPassword(input.newPassword);
     await user.save();
     await SessionModel.deleteMany({ userId: user.id });
+  },
+
+  async forgotPassword(email: string, originUrl?: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await UserModel.findOne({ email: normalizedEmail });
+
+    // Always respond cleanly without leaking whether an account exists
+    if (!user) {
+      return { sent: true };
+    }
+
+    const rawToken = crypto.randomBytes(24).toString("hex");
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+
+    await PasswordResetTokenModel.deleteMany({ email: normalizedEmail });
+    await PasswordResetTokenModel.create({
+      email: normalizedEmail,
+      tokenHash,
+      expiresAt,
+    });
+
+    const baseUrl = originUrl || env.FRONTEND_URL || "http://localhost:5173";
+    const resetLink = `${baseUrl.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
+
+    const emailResult = await sendEmail({
+      to: normalizedEmail,
+      subject: "إعادة تعيين كلمة المرور — منصة CloudSoft Pro",
+      html: `<div dir="rtl" style="font-family:sans-serif;padding:16px">
+        <h2>مرحباً ${user.name}</h2>
+        <p>لقد طلبت إعادة تعيين كلمة المرور لحسابك. اضغط على الرابط التالي (صالح لمدة 30 دقيقة):</p>
+        <p><a href="${resetLink}">${resetLink}</a></p>
+      </div>`,
+    });
+
+    return {
+      sent: true,
+      ...(!emailResult.sent ? { demoResetToken: rawToken } : {}),
+    };
+  },
+
+  async resetPassword(token: string, newPassword: string) {
+    const tokenHash = hashToken(token.trim());
+    const resetRecord = await PasswordResetTokenModel.findOneAndDelete({
+      tokenHash,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!resetRecord) {
+      throw AppError.badRequest("رابط الاستعادة غير صالح أو منتهي الصلاحية");
+    }
+
+    const user = await UserModel.findOne({ email: resetRecord.email }).select(
+      "+passwordHash"
+    );
+    if (!user) {
+      throw AppError.notFound("الحساب غير موجود");
+    }
+
+    user.passwordHash = await hashPassword(newPassword);
+    await user.save();
+    await SessionModel.deleteMany({ userId: user.id });
+
+    return { reset: true };
   },
 };

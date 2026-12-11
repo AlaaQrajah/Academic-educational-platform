@@ -1,9 +1,17 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { notify } from "@/components/ToastNotification";
-import { GraduationCap, Lock, Mail, Shield, User, UserPlus } from "lucide-react";
+import {
+  BookOpenCheck,
+  GraduationCap,
+  Lock,
+  Mail,
+  Shield,
+  User,
+  UserPlus,
+} from "lucide-react";
 import {
   loginSchema,
   registerSchema,
@@ -11,6 +19,7 @@ import {
   type RegisterInput,
 } from "@repo/shared";
 import { api } from "@/lib/axios";
+import { getHomePathForRole } from "@/features/auth/ProtectedRoute";
 import { useAuthStore } from "@/stores/auth.store";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,10 +50,13 @@ export default function LoginPage() {
     },
   });
 
-  const fillDemo = (type: "admin" | "student") => {
+  const fillDemo = (type: "admin" | "instructor" | "student") => {
     if (type === "admin") {
       loginForm.setValue("email", "admin@cloudsoft.dev");
       loginForm.setValue("password", "Admin@123456");
+    } else if (type === "instructor") {
+      loginForm.setValue("email", "instructor@cloudsoft.dev");
+      loginForm.setValue("password", "Instructor@123456");
     } else {
       loginForm.setValue("email", "student@cloudsoft.dev");
       loginForm.setValue("password", "Student@123456");
@@ -63,9 +75,7 @@ export default function LoginPage() {
           refreshToken: data.refreshToken,
         });
         notify.success(`مرحباً بك ${data.user.name}`);
-        navigate(
-          data.user.role === "student" ? "/student/overview" : "/dashboard"
-        );
+        navigate(getHomePathForRole(data.user.role));
       }
     } catch (err: unknown) {
       const msg =
@@ -162,13 +172,22 @@ export default function LoginPage() {
                 ) : null}
               </div>
 
+              <div className="flex items-center justify-end">
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  نسيت كلمة المرور؟
+                </Link>
+              </div>
+
               <Button type="submit" className="w-full" disabled={submitting}>
                 {submitting ? "جاري التحقق..." : "تسجيل الدخول"}
               </Button>
 
               <div className="space-y-2 rounded-xl border border-border bg-muted/50 p-3 text-xs">
                 <p className="font-bold text-foreground">تعبئة سريعة للحسابات التجريبية:</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   <Button
                     type="button"
                     variant="outline"
@@ -176,7 +195,16 @@ export default function LoginPage() {
                     onClick={() => fillDemo("admin")}
                   >
                     <Shield className="h-3.5 w-3.5 text-primary" />
-                    دخول كمدير
+                    مدير
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fillDemo("instructor")}
+                  >
+                    <BookOpenCheck className="h-3.5 w-3.5 text-amber-600" />
+                    مدرس
                   </Button>
                   <Button
                     type="button"
@@ -185,12 +213,9 @@ export default function LoginPage() {
                     onClick={() => fillDemo("student")}
                   >
                     <GraduationCap className="h-3.5 w-3.5 text-emerald-600" />
-                    دخول كطالب
+                    طالب
                   </Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground" dir="ltr">
-                  Student: student@cloudsoft.dev / Student@123456
-                </p>
               </div>
             </form>
           </TabsContent>

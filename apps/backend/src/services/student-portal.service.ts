@@ -6,14 +6,16 @@ import type {
 } from "@repo/shared";
 import {
   BookModel,
+  CertificateModel,
   CourseModel,
+  EnrollmentModel,
   NotificationModel,
   OrderModel,
   ProductModel,
   StudentModel,
   UserModel,
 } from "@/models";
-import { orderRepository, buildSearchFilter } from "@/repositories";
+import { buildSearchFilter, orderRepository } from "@/repositories";
 import { AppError } from "@/utils/api-error";
 import type { JwtPayload } from "@/utils/crypto";
 import { recordAuditLog } from "./audit.service";
@@ -37,11 +39,12 @@ async function ensureStudentRecord(user: JwtPayload) {
   return student;
 }
 
-function mapCourseDoc(raw: Record<string, unknown>) {
+function mapCourseDoc(raw: Record<string, unknown>): Record<string, unknown> {
   const teacher = raw.teacherId as { id?: string; _id?: string; name?: string } | undefined;
   const category = raw.categoryId as { id?: string; _id?: string; name?: string } | undefined;
   return {
     ...raw,
+    lessons: Array.isArray(raw.lessons) ? raw.lessons : [],
     teacherId:
       typeof teacher === "object" && teacher !== null
         ? String(teacher.id ?? teacher._id ?? "")
@@ -52,6 +55,18 @@ function mapCourseDoc(raw: Record<string, unknown>) {
         ? String(category.id ?? category._id ?? "")
         : String(raw.categoryId ?? ""),
     categoryName: typeof category === "object" && category !== null ? category.name ?? "" : "",
+  };
+}
+
+function mapEnrollmentDoc(raw: Record<string, unknown>) {
+  const courseObj =
+    raw.courseId && typeof raw.courseId === "object"
+      ? mapCourseDoc(raw.courseId as Record<string, unknown>)
+      : null;
+  return {
+    ...raw,
+    courseId: courseObj ? String(courseObj.id ?? courseObj._id ?? "") : String(raw.courseId ?? ""),
+    course: courseObj,
   };
 }
 
@@ -66,7 +81,8 @@ export const studentPortalService = {
       myOrders,
       myOrdersCount,
       recommendedDocs,
-      enrolledCourseDoc,
+      enrollmentDocs,
+      certificatesCount,
     ] = await Promise.all([
       CourseModel.countDocuments({ status: "published" }),
       BookModel.countDocuments(),
@@ -77,12 +93,26 @@ export const studentPortalService = {
         .limit(4)
         .populate("teacherId", "name")
         .populate("categoryId", "name"),
-      student.courseId
-        ? CourseModel.findById(student.courseId)
-            .populate("teacherId", "name")
-            .populate("categoryId", "name")
-        : Promise.resolve(null),
+      EnrollmentModel.find({ studentEmail: email })
+        .sort({ enrolledAt: -1 })
+        .populate({
+          path: "courseId",
+          populate: [
+            { path: "teacherId", select: "name" },
+            { path: "categoryId", select: "name" },
+          ],
+        }),
+      CertificateModel.countDocuments({ studentEmail: email }),
     ]);
+
+    const mappedEnrollments = enrollmentDocs.map(
+      (e) =>
+        mapEnrollmentDoc(
+          e.toJSON() as unknown as Record<string, unknown>
+        ) as unknown as StudentPortalOverviewDTO["enrollments"][number]
+    );
+
+    const primaryCourse = mappedEnrollments[0]?.course ?? null;
 
     const ordersTotalAgg = await OrderModel.aggregate([
       { $match: { customerEmail: email, status: { $ne: "cancelled" } } },
@@ -92,12 +122,11 @@ export const studentPortalService = {
 
     return {
       student: student.toJSON() as unknown as StudentPortalOverviewDTO["student"],
-      enrolledCourse: enrolledCourseDoc
-        ? (mapCourseDoc(
-            enrolledCourseDoc.toJSON() as unknown as Record<string, unknown>
-          ) as unknown as StudentPortalOverviewDTO["enrolledCourse"])
-        : null,
+      enrolledCourse: primaryCourse,
+      enrollments: mappedEnrollments,
+      certificatesCount,
       stats: {
+        enrolledCoursesCount: mappedEnrollments.length,
         coursesAvailable,
         booksAvailable,
         myOrdersCount,
@@ -115,16 +144,47 @@ export const studentPortalService = {
     };
   },
 
+  async listEnrollments(user: JwtPayload) {
+    const email = user.email.toLowerCase();
+    const docs = await EnrollmentModel.find({ studentEmail: email })
+      .sort({ enrolledAt: -1 })
+      .populate({
+        path: "courseId",
+        populate: [
+          { path: "teacherId", select: "name" },
+          { path: "categoryId", select: "name" },
+        ],
+      });
+
+    return docs.map((d) => mapEnrollmentDoc(d.toJSON() as unknown as Record<string, unknown>));
+  },
+
   async enrollInCourse(user: JwtPayload, courseId: string) {
-    const course = await CourseModel.findById(courseId);
+    const course = await CourseModel.findById(courseId).populate("teacherId", "name");
     if (!course) {
       throw AppError.notFound("الدورة المطلوبة غير موجودة");
     }
 
     const student = await ensureStudentRecord(user);
-    if (student.courseId && String(student.courseId) === String(course._id)) {
+    const email = user.email.toLowerCase();
+
+    const existing = await EnrollmentModel.findOne({
+      studentEmail: email,
+      courseId: course._id,
+    });
+    if (existing) {
       throw AppError.conflict("أنت مسجل بالفعل في هذه الدورة");
     }
+
+    const enrollment = await EnrollmentModel.create({
+      studentId: student._id,
+      studentEmail: email,
+      courseId: course._id,
+      completedLessonIds: [],
+      progressPercent: 0,
+      status: "active",
+      enrolledAt: new Date(),
+    });
 
     student.courseId = course._id as typeof student.courseId;
     student.courseName = course.title;
@@ -160,7 +220,7 @@ export const studentPortalService = {
       type: "success",
       channel: "system",
       isRead: false,
-      link: "/student/courses",
+      link: `/student/courses/${String(course._id)}/learn`,
     });
 
     await recordAuditLog({
@@ -171,7 +231,113 @@ export const studentPortalService = {
       actor: user,
     });
 
-    return { student: student.toJSON(), order: order.toJSON() };
+    return {
+      enrollment: enrollment.toJSON(),
+      student: student.toJSON(),
+      order: order.toJSON(),
+    };
+  },
+
+  async toggleLessonProgress(
+    user: JwtPayload,
+    courseId: string,
+    lessonId: string,
+    completed: boolean
+  ) {
+    const email = user.email.toLowerCase();
+    const [enrollment, course] = await Promise.all([
+      EnrollmentModel.findOne({ studentEmail: email, courseId }),
+      CourseModel.findById(courseId).populate("teacherId", "name"),
+    ]);
+
+    if (!enrollment || !course) {
+      throw AppError.notFound("الاشتراك أو الدورة غير موجودة");
+    }
+
+    const validLessonIds = new Set((course.lessons ?? []).map((l) => l.id));
+    if (!validLessonIds.has(lessonId)) {
+      throw AppError.notFound("الدرس المطلوب غير موجود في هذه الدورة");
+    }
+
+    const nextSet = new Set(enrollment.completedLessonIds);
+    if (completed) {
+      nextSet.add(lessonId);
+    } else {
+      nextSet.delete(lessonId);
+    }
+
+    const totalLessons = Math.max(1, course.lessons.length);
+    const completedIds = Array.from(nextSet).filter((id) => validLessonIds.has(id));
+    const progressPercent = Math.min(
+      100,
+      Math.round((completedIds.length / totalLessons) * 100)
+    );
+
+    enrollment.completedLessonIds = completedIds;
+    enrollment.progressPercent = progressPercent;
+
+    let issuedCertificate = null;
+    if (progressPercent === 100) {
+      enrollment.status = "completed";
+      enrollment.completedAt = enrollment.completedAt ?? new Date();
+
+      const existingCert = await CertificateModel.findOne({
+        studentEmail: email,
+        courseId: course._id,
+      });
+
+      if (!existingCert) {
+        const student = await ensureStudentRecord(user);
+        const teacherObj = course.teacherId as unknown as { name?: string };
+        issuedCertificate = await CertificateModel.create({
+          certificateCode: `CERT-${new Date().getFullYear()}-${nanoid(6).toUpperCase()}`,
+          studentName: student.name,
+          studentEmail: email,
+          courseId: course._id,
+          courseTitle: course.title,
+          instructorName: teacherObj?.name || "هيئة التدريس",
+          issuedAt: new Date(),
+        });
+
+        await NotificationModel.create({
+          title: "تهانينا! صدرت شهادتك",
+          message: `أتممت دورة "${course.title}" بنسبة 100% وتم إصدار شهادة الإتمام (${issuedCertificate.certificateCode})`,
+          type: "success",
+          channel: "system",
+          isRead: false,
+          link: "/student/certificates",
+        });
+      } else {
+        issuedCertificate = existingCert;
+      }
+    } else {
+      enrollment.status = "active";
+      enrollment.completedAt = null;
+    }
+
+    await enrollment.save();
+
+    return {
+      enrollment: enrollment.toJSON(),
+      certificate: issuedCertificate ? issuedCertificate.toJSON() : null,
+    };
+  },
+
+  async listMyCertificates(user: JwtPayload) {
+    const docs = await CertificateModel.find({
+      studentEmail: user.email.toLowerCase(),
+    }).sort({ issuedAt: -1 });
+    return docs.map((d) => d.toJSON());
+  },
+
+  async verifyCertificate(code: string) {
+    const cert = await CertificateModel.findOne({
+      certificateCode: code.trim().toUpperCase(),
+    });
+    if (!cert) {
+      throw AppError.notFound("رقم الشهادة غير موجود أو غير صالح");
+    }
+    return cert.toJSON();
   },
 
   async listMyOrders(user: JwtPayload, query: PaginationQuery & { status?: string }) {

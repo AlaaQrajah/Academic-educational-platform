@@ -1,12 +1,15 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import {
+  Award,
   Bell,
   BookOpen,
+  CheckCheck,
   GraduationCap,
+  History,
   Languages,
   Layers,
   LayoutDashboard,
@@ -18,18 +21,22 @@ import {
   PanelRightOpen,
   Search,
   Settings,
+  ShieldCheck,
   Sun,
   Truck,
   UserCheck,
   Users,
   X,
 } from "lucide-react";
+import type { NotificationDTO } from "@repo/shared";
 import { siteConfig } from "@/config/site";
 import { api } from "@/lib/axios";
 import { cn, getInitials } from "@/lib/utils";
+import { usePermissions } from "@/hooks/use-permissions";
 import { useAuthStore } from "@/stores/auth.store";
 import { useUiStore } from "@/stores/ui.store";
 import { UserAvatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -51,13 +58,18 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Truck,
   Bell,
   Settings,
+  Award,
+  ShieldCheck,
+  History,
 };
 
 export function DashboardLayout() {
   const { t, i18n } = useTranslation();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, clearSession } = useAuthStore();
+  const { can } = usePermissions();
   const {
     sidebarCollapsed,
     mobileSidebarOpen,
@@ -66,23 +78,70 @@ export function DashboardLayout() {
     setCommandOpen,
   } = useUiStore();
 
-  const { data: unreadData } = useQuery({
-    queryKey: ["notifications", "unread-count"],
+  const { data: notificationsPayload } = useQuery({
+    queryKey: ["notifications", "header-feed"],
     queryFn: async () => {
-      const res = await api.get("/notifications", {
-        params: { isRead: "false", limit: 1 },
-      });
-      return res.data?.meta?.total ?? 0;
+      const [latestRes, unreadRes] = await Promise.all([
+        api.get<{ data: NotificationDTO[] }>("/notifications", {
+          params: { limit: 5, page: 1 },
+        }),
+        api.get("/notifications", {
+          params: { isRead: "false", limit: 1 },
+        }),
+      ]);
+      return {
+        latest: latestRes.data?.data ?? [],
+        unreadCount: Number(unreadRes.data?.meta?.total ?? 0),
+      };
     },
-    staleTime: 60_000,
+    staleTime: 30_000,
   });
 
-  const unreadCount = typeof unreadData === "number" ? unreadData : 0;
+  const markReadMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await api.patch(`/notifications/${id}/read`);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+
+  const markAllReadMutation = useMutation({
+    mutationFn: async () => {
+      await api.patch("/notifications/read-all");
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+
+  const unreadCount = notificationsPayload?.unreadCount ?? 0;
+  const latestNotifications = notificationsPayload?.latest ?? [];
+
   const isStudent = user?.role === "student";
-  const activeNavItems = isStudent ? siteConfig.studentNavItems : siteConfig.navItems;
-  const homePath = isStudent ? "/student/overview" : "/dashboard";
-  const notificationsPath = isStudent ? "/student/notifications" : "/notifications";
-  const settingsPath = isStudent ? "/student/profile" : "/settings";
+  const isInstructor = user?.role === "instructor";
+
+  const activeNavItems = isStudent
+    ? siteConfig.studentNavItems
+    : isInstructor
+      ? siteConfig.instructorNavItems
+      : siteConfig.navItems.filter((item) => can(item.permission));
+
+  const homePath = isStudent
+    ? "/student/overview"
+    : isInstructor
+      ? "/instructor/overview"
+      : "/dashboard";
+  const notificationsPath = isStudent
+    ? "/student/notifications"
+    : isInstructor
+      ? "/instructor/notifications"
+      : "/notifications";
+  const settingsPath = isStudent
+    ? "/student/profile"
+    : isInstructor
+      ? "/instructor/profile"
+      : "/settings";
 
   const handleLogout = async () => {
     try {
@@ -150,11 +209,11 @@ export function DashboardLayout() {
             <div className="flex flex-col items-center border-b border-white/10 px-4 py-5 text-center">
               <UserAvatar
                 src={user?.avatar || "/images/avatar.png"}
-                alt={user?.name || "Admin"}
-                fallback={getInitials(user?.name || "AD")}
+                alt={user?.name || "User"}
+                fallback={getInitials(user?.name || "CS")}
                 className="h-16 w-16 border-2 border-primary/50"
               />
-              <h3 className="mt-3 text-sm font-bold">{user?.name || "مدير النظام"}</h3>
+              <h3 className="mt-3 text-sm font-bold">{user?.name || "مستخدم"}</h3>
               <span className="mt-0.5 text-xs text-sidebar-muted">{user?.role}</span>
             </div>
             <div className="flex-1 overflow-y-auto pb-6">
@@ -187,12 +246,12 @@ export function DashboardLayout() {
           <div className="flex flex-col items-center border-b border-white/10 px-4 py-5 text-center">
             <UserAvatar
               src={user?.avatar || "/images/avatar.png"}
-              alt={user?.name || "Admin"}
-              fallback={getInitials(user?.name || "AD")}
+              alt={user?.name || "User"}
+              fallback={getInitials(user?.name || "CS")}
               className="h-16 w-16 border-2 border-primary/60"
             />
             <h3 className="mt-3 line-clamp-1 text-sm font-bold">
-              {user?.name || "مدير النظام"}
+              {user?.name || "مستخدم"}
             </h3>
             <span className="mt-0.5 text-xs text-sidebar-muted">{user?.email}</span>
           </div>
@@ -210,7 +269,7 @@ export function DashboardLayout() {
           sidebarCollapsed ? "md:ps-20" : "md:ps-64"
         )}
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border bg-card/90 px-4 backdrop-blur-md lg:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border bg-card/90 px-4 backdrop-blur-md lg:px-6 no-print">
           <div className="flex items-center gap-3">
             <Button
               type="button"
@@ -280,29 +339,100 @@ export function DashboardLayout() {
               )}
             </Button>
 
-            <Link
-              to={notificationsPath}
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-accent"
-              aria-label="الإشعارات"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 ? (
-                <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
-                  {unreadCount > 99 ? "99+" : unreadCount}
-                </span>
-              ) : null}
-            </Link>
+            {/* Live Notifications Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg hover:bg-accent"
+                  aria-label="الإشعارات"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 ? (
+                    <span className="absolute -top-0.5 -end-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  ) : null}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80 p-0">
+                <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold">الإشعارات</span>
+                    {unreadCount > 0 ? (
+                      <Badge variant="default">{unreadCount} جديد</Badge>
+                    ) : null}
+                  </div>
+                  {unreadCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => markAllReadMutation.mutate()}
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                    >
+                      <CheckCheck className="h-3.5 w-3.5" />
+                      قراءة الكل
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="max-h-72 divide-y divide-border overflow-y-auto">
+                  {latestNotifications.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-muted-foreground">
+                      لا توجد إشعارات حالياً
+                    </p>
+                  ) : (
+                    latestNotifications.map((n) => (
+                      <div
+                        key={n.id}
+                        onClick={() => {
+                          if (!n.isRead) markReadMutation.mutate(n.id);
+                          navigate(notificationsPath);
+                        }}
+                        className={cn(
+                          "cursor-pointer px-3.5 py-2.5 transition-colors hover:bg-accent/60",
+                          !n.isRead && "bg-primary/[0.04]"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="line-clamp-1 text-xs font-bold text-foreground">
+                            {n.title}
+                          </p>
+                          {!n.isRead ? (
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+                          ) : null}
+                        </div>
+                        <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">
+                          {n.message}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="border-t border-border p-2 text-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full text-xs"
+                    onClick={() => navigate(notificationsPath)}
+                  >
+                    عرض جميع الإشعارات
+                  </Button>
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-full p-1 hover:bg-accent"
+                  className="flex cursor-pointer items-center gap-2 rounded-full p-1 hover:bg-accent"
                 >
                   <UserAvatar
                     src={user?.avatar || "/images/avatar.png"}
                     alt={user?.name || "User"}
-                    fallback={getInitials(user?.name || "AD")}
+                    fallback={getInitials(user?.name || "CS")}
                     className="h-9 w-9"
                   />
                 </button>
@@ -315,7 +445,9 @@ export function DashboardLayout() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => navigate(settingsPath)}>
                   <Settings className="h-4 w-4" />
-                  <span>{isStudent ? "ملفي الشخصي" : t("nav.settings")}</span>
+                  <span>
+                    {isStudent || isInstructor ? "ملفي الشخصي" : t("nav.settings")}
+                  </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={handleLogout}

@@ -10,6 +10,30 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("recharts") || id.includes("d3-")) {
+            return "vendor-charts";
+          }
+          if (id.includes("@tanstack")) {
+            return "vendor-tanstack";
+          }
+          if (id.includes("@radix-ui") || id.includes("cmdk")) {
+            return "vendor-ui";
+          }
+          if (id.includes("lucide-react") || id.includes("motion")) {
+            return "vendor-icons-motion";
+          }
+          if (id.includes("react-router") || id.includes("react-dom") || id.includes("/react/")) {
+            return "vendor-react";
+          }
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

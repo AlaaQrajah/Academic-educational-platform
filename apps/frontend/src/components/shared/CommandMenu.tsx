@@ -13,7 +13,11 @@ export function CommandMenu() {
   const { commandOpen, setCommandOpen } = useUiStore();
   const user = useAuthStore((s) => s.user);
   const items =
-    user?.role === "student" ? siteConfig.studentNavItems : siteConfig.navItems;
+    user?.role === "student"
+      ? siteConfig.studentNavItems
+      : user?.role === "instructor"
+        ? siteConfig.instructorNavItems
+        : siteConfig.navItems;
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
   const { i18n } = useTranslation();

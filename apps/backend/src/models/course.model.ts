@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Document, type PaginateModel } from "mongoose";
-import { COURSE_STATUSES, type CourseStatus } from "@repo/shared";
+import { COURSE_STATUSES, type CourseLessonDTO, type CourseStatus } from "@repo/shared";
 import { applyBasePlugins } from "./plugins";
 
 export interface ICourse extends Document {
@@ -12,9 +12,22 @@ export interface ICourse extends Document {
   durationHours: number;
   enrolledCount: number;
   status: CourseStatus;
+  lessons: CourseLessonDTO[];
   createdAt: Date;
   updatedAt: Date;
 }
+
+const lessonSubSchema = new Schema<CourseLessonDTO>(
+  {
+    id: { type: String, required: true },
+    title: { type: String, required: true, trim: true },
+    durationMinutes: { type: Number, default: 15, min: 1 },
+    videoUrl: { type: String, default: "" },
+    content: { type: String, default: "" },
+    order: { type: Number, default: 1 },
+  },
+  { _id: false }
+);
 
 const courseSchema = new Schema<ICourse>(
   {
@@ -27,6 +40,7 @@ const courseSchema = new Schema<ICourse>(
     durationHours: { type: Number, required: true, min: 1 },
     enrolledCount: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: COURSE_STATUSES, default: "published", index: true },
+    lessons: { type: [lessonSubSchema], default: [] },
   },
   { timestamps: true }
 );

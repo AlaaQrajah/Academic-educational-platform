@@ -8,6 +8,7 @@ import {
   ProductModel,
   StudentModel,
   TeacherModel,
+  UserModel,
   type IAuditLog,
   type IBook,
   type ICategory,
@@ -17,6 +18,7 @@ import {
   type IProduct,
   type IStudent,
   type ITeacher,
+  type IUser,
 } from "@/models";
 import { BaseRepository, buildSearchFilter } from "./base.repository";
 
@@ -31,3 +33,4 @@ export const categoryRepository = new BaseRepository<ICategory>(CategoryModel);
 export const orderRepository = new BaseRepository<IOrder>(OrderModel);
 export const notificationRepository = new BaseRepository<INotification>(NotificationModel);
 export const auditLogRepository = new BaseRepository<IAuditLog>(AuditLogModel);
+export const userRepository = new BaseRepository<IUser>(UserModel);

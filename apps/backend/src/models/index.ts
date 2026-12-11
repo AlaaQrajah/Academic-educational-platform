@@ -10,3 +10,6 @@ export * from "./product.model";
 export * from "./order.model";
 export * from "./notification.model";
 export * from "./settings.model";
+export * from "./enrollment.model";
+export * from "./certificate.model";
+export * from "./password-reset.model";

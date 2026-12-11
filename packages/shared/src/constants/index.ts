@@ -46,12 +46,13 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "categories:manage",
     "orders:manage",
     "notifications:read",
+    "audit:read",
     "settings:read",
   ],
   instructor: [
-    "dashboard:read",
-    "students:read",
+    "instructor:portal",
     "courses:manage",
+    "students:read",
     "books:read",
     "notifications:read",
   ],
@@ -147,6 +148,22 @@ export const SIDEBAR_NAV_ITEMS: NavItemConfig[] = [
     icon: "Bell",
   },
   {
+    id: "users",
+    path: "/users",
+    labelAr: "المستخدمين والأدوار",
+    labelEn: "Users & Roles",
+    icon: "ShieldCheck",
+    permission: "users:manage",
+  },
+  {
+    id: "audit-logs",
+    path: "/audit-logs",
+    labelAr: "سجل التدقيق",
+    labelEn: "Audit Logs",
+    icon: "History",
+    permission: "audit:read",
+  },
+  {
     id: "settings",
     path: "/settings",
     labelAr: "الإعدادات والصلاحيات",
@@ -169,6 +186,13 @@ export const STUDENT_NAV_ITEMS: NavItemConfig[] = [
     labelAr: "الدورات التدريبية",
     labelEn: "Courses",
     icon: "GraduationCap",
+  },
+  {
+    id: "student-certificates",
+    path: "/student/certificates",
+    labelAr: "شهاداتي",
+    labelEn: "Certificates",
+    icon: "Award",
   },
   {
     id: "student-books",
@@ -201,6 +225,44 @@ export const STUDENT_NAV_ITEMS: NavItemConfig[] = [
   {
     id: "student-profile",
     path: "/student/profile",
+    labelAr: "ملفي الشخصي",
+    labelEn: "My Profile",
+    icon: "Settings",
+  },
+];
+
+export const INSTRUCTOR_NAV_ITEMS: NavItemConfig[] = [
+  {
+    id: "instructor-overview",
+    path: "/instructor/overview",
+    labelAr: "بوابة المدرس",
+    labelEn: "Instructor Home",
+    icon: "LayoutDashboard",
+  },
+  {
+    id: "instructor-courses",
+    path: "/instructor/courses",
+    labelAr: "دوراتي والدروس",
+    labelEn: "My Courses",
+    icon: "GraduationCap",
+  },
+  {
+    id: "instructor-students",
+    path: "/instructor/students",
+    labelAr: "طلاب دوراتي",
+    labelEn: "My Students",
+    icon: "Users",
+  },
+  {
+    id: "instructor-notifications",
+    path: "/instructor/notifications",
+    labelAr: "الإشعارات",
+    labelEn: "Notifications",
+    icon: "Bell",
+  },
+  {
+    id: "instructor-profile",
+    path: "/instructor/profile",
     labelAr: "ملفي الشخصي",
     labelEn: "My Profile",
     icon: "Settings",

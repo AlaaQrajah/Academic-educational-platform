@@ -9,6 +9,10 @@ import {
 import { Skeleton } from "@/components/ui/textarea";
 
 const LoginPage = lazy(() => import("@/pages/auth/LoginPage"));
+const ForgotPasswordPage = lazy(() => import("@/pages/auth/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("@/pages/auth/ResetPasswordPage"));
+const VerifyCertificatePage = lazy(() => import("@/pages/VerifyCertificatePage"));
+
 const DashboardPage = lazy(() => import("@/pages/dashboard/DashboardPage"));
 const StudentsPage = lazy(() => import("@/pages/students/StudentsPage"));
 const TeachersPage = lazy(() => import("@/pages/teachers/TeachersPage"));
@@ -20,6 +24,8 @@ const OrdersPage = lazy(() => import("@/pages/orders/OrdersPage"));
 const NotificationsPage = lazy(
   () => import("@/pages/notifications/NotificationsPage")
 );
+const UsersPage = lazy(() => import("@/pages/users/UsersPage"));
+const AuditLogsPage = lazy(() => import("@/pages/audit-logs/AuditLogsPage"));
 const SettingsPage = lazy(() => import("@/pages/settings/SettingsPage"));
 
 const StudentOverviewPage = lazy(
@@ -27,6 +33,12 @@ const StudentOverviewPage = lazy(
 );
 const StudentCoursesPage = lazy(
   () => import("@/pages/student-portal/StudentCoursesPage")
+);
+const StudentCoursePlayerPage = lazy(
+  () => import("@/pages/student-portal/StudentCoursePlayerPage")
+);
+const StudentCertificatesPage = lazy(
+  () => import("@/pages/student-portal/StudentCertificatesPage")
 );
 const StudentBooksPage = lazy(
   () => import("@/pages/student-portal/StudentBooksPage")
@@ -39,6 +51,16 @@ const StudentOrdersPage = lazy(
 );
 const StudentProfilePage = lazy(
   () => import("@/pages/student-portal/StudentProfilePage")
+);
+
+const InstructorOverviewPage = lazy(
+  () => import("@/pages/instructor-portal/InstructorOverviewPage")
+);
+const InstructorCoursesPage = lazy(
+  () => import("@/pages/instructor-portal/InstructorCoursesPage")
+);
+const InstructorStudentsPage = lazy(
+  () => import("@/pages/instructor-portal/InstructorStudentsPage")
 );
 
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
@@ -64,7 +86,13 @@ export function AppRouter() {
       <Routes>
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
+
+        {/* Public Certificate Verification */}
+        <Route path="/verify" element={<VerifyCertificatePage />} />
+        <Route path="/verify/:code" element={<VerifyCertificatePage />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<RoleHomeRedirect />} />
@@ -72,11 +100,7 @@ export function AppRouter() {
 
         {/* Staff & Admin Routes */}
         <Route
-          element={
-            <ProtectedRoute
-              allowedRoles={["admin", "manager", "instructor", "staff"]}
-            />
-          }
+          element={<ProtectedRoute allowedRoles={["admin", "manager", "staff"]} />}
         >
           <Route element={<DashboardLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
@@ -88,7 +112,20 @@ export function AppRouter() {
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/users" element={<UsersPage />} />
+            <Route path="/audit-logs" element={<AuditLogsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+          </Route>
+        </Route>
+
+        {/* Instructor Portal Routes */}
+        <Route element={<ProtectedRoute allowedRoles={["instructor"]} />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="/instructor/overview" element={<InstructorOverviewPage />} />
+            <Route path="/instructor/courses" element={<InstructorCoursesPage />} />
+            <Route path="/instructor/students" element={<InstructorStudentsPage />} />
+            <Route path="/instructor/notifications" element={<NotificationsPage />} />
+            <Route path="/instructor/profile" element={<SettingsPage />} />
           </Route>
         </Route>
 
@@ -97,6 +134,14 @@ export function AppRouter() {
           <Route element={<DashboardLayout />}>
             <Route path="/student/overview" element={<StudentOverviewPage />} />
             <Route path="/student/courses" element={<StudentCoursesPage />} />
+            <Route
+              path="/student/courses/:courseId/learn"
+              element={<StudentCoursePlayerPage />}
+            />
+            <Route
+              path="/student/certificates"
+              element={<StudentCertificatesPage />}
+            />
             <Route path="/student/books" element={<StudentBooksPage />} />
             <Route path="/student/store" element={<StudentStorePage />} />
             <Route path="/student/orders" element={<StudentOrdersPage />} />
