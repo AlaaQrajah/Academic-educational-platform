@@ -1,0 +1,42 @@
+{
+  "app": {
+    "name": "منصة CloudSoft",
+    "tagline": "النظام المتكامل للإدارة التعليمية والتجارية",
+    "searchPlaceholder": "ابحث سريعاً أو اضغط Ctrl+K...",
+    "darkMode": "الوضع الليلي",
+    "lightMode": "الوضع النهاري",
+    "language": "English",
+    "logout": "تسجيل الخروج",
+    "profile": "الملف الشخصي"
+  },
+  "nav": {
+    "dashboard": "الصفحة الرئيسية",
+    "categories": "تصنيفات المنتجات",
+    "products": "المنتجات",
+    "books": "الكتب الدراسية",
+    "courses": "الدورات التدريبية",
+    "students": "كافة الطلاب",
+    "teachers": "المدرسين",
+    "orders": "الشحنات والطلبات",
+    "notifications": "الإشعارات والرسائل",
+    "settings": "الإعدادات والصلاحيات"
+  },
+  "common": {
+    "add": "إضافة جديد",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "details": "تفاصيل",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "close": "إغلاق",
+    "actions": "العمليات",
+    "search": "بحث...",
+    "exportExcel": "تصدير إكسل",
+    "copy": "نسخ",
+    "print": "طباعة",
+    "loading": "جاري التحميل...",
+    "noData": "لا توجد بيانات لعرضها حالياً",
+    "confirmDeleteTitle": "تأكيد الحذف",
+    "confirmDeleteMessage": "هل أنت متأكد من حذف هذا العنصر؟ لا يمكن التراجع عن هذه العملية."
+  }
+}

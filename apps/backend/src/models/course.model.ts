@@ -1,0 +1,39 @@
+import mongoose, { Schema, type Document, type PaginateModel } from "mongoose";
+import { COURSE_STATUSES, type CourseStatus } from "@repo/shared";
+import { applyBasePlugins } from "./plugins";
+
+export interface ICourse extends Document {
+  title: string;
+  description: string;
+  thumbnail: string;
+  teacherId: mongoose.Types.ObjectId;
+  categoryId: mongoose.Types.ObjectId;
+  price: number;
+  durationHours: number;
+  enrolledCount: number;
+  status: CourseStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const courseSchema = new Schema<ICourse>(
+  {
+    title: { type: String, required: true, trim: true },
+    description: { type: String, default: "" },
+    thumbnail: { type: String, default: "" },
+    teacherId: { type: Schema.Types.ObjectId, ref: "Teacher", required: true, index: true },
+    categoryId: { type: Schema.Types.ObjectId, ref: "Category", required: true, index: true },
+    price: { type: Number, required: true, min: 0 },
+    durationHours: { type: Number, required: true, min: 1 },
+    enrolledCount: { type: Number, default: 0, min: 0 },
+    status: { type: String, enum: COURSE_STATUSES, default: "published", index: true },
+  },
+  { timestamps: true }
+);
+
+courseSchema.index({ title: "text", description: "text" });
+applyBasePlugins(courseSchema);
+
+export const CourseModel =
+  (mongoose.models.Course as PaginateModel<ICourse>) ||
+  mongoose.model<ICourse, PaginateModel<ICourse>>("Course", courseSchema);

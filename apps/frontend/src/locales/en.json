@@ -1,0 +1,42 @@
+{
+  "app": {
+    "name": "CloudSoft Pro",
+    "tagline": "Unified Education & Commerce Platform",
+    "searchPlaceholder": "Quick search or press Ctrl+K...",
+    "darkMode": "Dark Mode",
+    "lightMode": "Light Mode",
+    "language": "العربية",
+    "logout": "Logout",
+    "profile": "Profile"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "categories": "Categories",
+    "products": "Products",
+    "books": "Books",
+    "courses": "Courses",
+    "students": "Students",
+    "teachers": "Teachers",
+    "orders": "Orders",
+    "notifications": "Notifications",
+    "settings": "Settings"
+  },
+  "common": {
+    "add": "Add New",
+    "edit": "Edit",
+    "delete": "Delete",
+    "details": "Details",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "actions": "Actions",
+    "search": "Search...",
+    "exportExcel": "Export Excel",
+    "copy": "Copy",
+    "print": "Print",
+    "loading": "Loading...",
+    "noData": "No records found",
+    "confirmDeleteTitle": "Confirm Deletion",
+    "confirmDeleteMessage": "Are you sure you want to delete this item? This action cannot be undone."
+  }
+}
